@@ -1,7 +1,7 @@
 (function () {
   const E = window.Engine, F = window.Field;
   const KEY = 'rmc-kjs-v1';
-  const LICENCE_KM = 60, LOAN = 15000, PARENTS = 2000, RENT = 400, MIN = 60e3, HOUR = 3600e3;
+  const LICENCE_KM = 60, LOAN = 15000, PARENTS = 2000, MIN = 60e3, HOUR = 3600e3;
   const TABS = ['PULPIT', 'ZESPÓŁ', 'RAJDY', 'LICENCJE', 'SAMOCHODY', 'GIEŁDA', 'KASA', 'BAZA WIEDZY'];
   const app = document.getElementById('app');
 
@@ -74,12 +74,27 @@
     try { return migrate(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
   }
   const newDriver = (name, age, city) => ({ name, age, city, km: 0, done: 0, setup: { tyre: 'summer', pressure: 2.2, aggr: 5, pilot: 'none' } });
-  const rented = (odo, tyres) => ({ id: 'rent', name: 'Auto od kolegi', klasa: 'KJS (drogowe)', rok: 2003, odo, factor: 0, tyres, own: false, damages: 0 });
+  // Trzy auta na start: każde od innego kolegi. 'rent' to także auto ze starych zapisów.
+  const RENTALS = [
+    { id: 'rentk1', name: 'Fiat Seicento', klasa: 'K1', rok: 2003, odo: 138200, factor: 0.01, rent: 300, tyres: { summer: 80, winter: 90 }, lender: 'Michał Dudek', pitch: 'Tani i prosty. Najwolniejszy z trójki, ale opony prawie nowe.' },
+    { id: 'rent', name: 'Peugeot 206', klasa: 'K2', rok: 2004, odo: 182430, factor: 0, rent: 400, tyres: { summer: 50, winter: 90 }, lender: FRIEND_NAME, pitch: 'Środek stawki. Dobre zimówki, letnie w połowie.' },
+    { id: 'rentcivic', name: 'Honda Civic', klasa: 'K2', rok: 1999, odo: 241800, factor: -0.012, rent: 550, tyres: { summer: 30, winter: 60 }, lender: 'Paweł Wróbel', pitch: 'Najszybsza, ale droga, z dużym przebiegiem i zjechanymi oponami.' }
+  ];
+  const rentalOf = (id) => RENTALS.find((r) => r.id === id) || RENTALS[1];
+  const rented = (id, odo, tyres) => {
+    const r = rentalOf(id);
+    return { id: r.id, name: r.name, klasa: r.klasa, rok: r.rok, odo: odo || r.odo, factor: r.factor, rent: r.rent, lender: r.lender, tyres: tyres || Object.assign({}, r.tyres), own: false, damages: 0 };
+  };
+  const carName = (id) => (carById(id) || MARKET.find((m) => m.key === id) || rentalOf(id)).name;
   function migrate(s) {
+    if (s && s.v === 2) {
+      // Bezimienne „auto od kolegi” dostaje model i rocznik.
+      s.cars = s.cars.map((c) => c.own || c.lender ? c : Object.assign(rented('rent', c.odo, c.tyres), { damages: c.damages, setup: c.setup }));
+    }
     if (!s || s.v === 2) return s;
     const team = s.team || 'Garaż nr 4';
     const d = Object.assign(newDriver(s.name, s.age, s.city), { km: s.km, done: s.done, setup: s.setup });
-    const car = rented(Math.round(182430 + s.km), s.tyres);
+    const car = rented('rent', Math.round(182430 + s.km), s.tyres);
     car.damages = s.damages || 0;
     const names = NAMES.KJS[s.city] || NAMES.KJS['Kraków'];
     const oldName = (at, i) => names[(at ? Math.floor(at / HOUR) : i) % names.length];
@@ -123,7 +138,7 @@
   const freeCar = (type, at) => S.cars.filter((c) => c.own || type === 'KJS').sort((a, b) => a.factor - b.factor).find((c) => carFree(c, type, at));
   function costItems(i, type, car) {
     const items = TYPES[type].items.slice();
-    if (car && !car.own) items.splice(1, 0, ['wynajem auta', RENT]);
+    if (car && !car.own) items.splice(1, 0, ['wynajem auta', car.rent]);
     if (car && car.damages) items.push(['po uszkodzeniach', car.damages * E.DEFAULTS.damageExtra]);
     return items;
   }
@@ -172,7 +187,7 @@
     const bots = F.field(ctx.type, ctx.seed);
     return (idx) => {
       if (idx < 29) return bots[idx];
-      const car = carById(ctx.car) || { name: 'Auto od kolegi' };
+      const car = carById(ctx.car) || { name: carName(ctx.car) };
       return { car: car.name, klasa: F.classOf(ctx.car, ctx.type), tyre: ctx.tyre === 'winter' ? 'zimowe' : 'letnie', state: ctx.state, compound: ctx.type === 'A' || ctx.type === 'B' ? 'średnia' : 'drogowa' };
     };
   }
@@ -545,7 +560,7 @@
     if (licensed(0) && S.drivers.length < 2) add('SMS', FRIEND_NAME, `${drv(0).name}, złapałem bakcyla. Wpisz mnie do zespołu.`);
     const last = S.log[S.log.length - 1];
     if (last) add('SMS', 'Mama', last.place <= 10 ? `Kierowca ${drv(last.driver).name}, tata widział wyniki. Udaje, że go to nie rusza.` : `Kierowca ${drv(last.driver).name}, cały jesteś? To dobrze. Zjedz coś.`);
-    if (!licensed(0)) add('SMS', FRIEND_NAME, S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
+    if (!licensed(0)) add('SMS', (S.cars.find((c) => !c.own) || {}).lender || FRIEND_NAME, S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
     else add('FABUŁA', 'Garaż', `Kierowca ${drv(0).name} ma licencję A. Rajdy wciągnęły na dobre.`);
     add('FABUŁA', 'Dzień 1', `10 000 zł oszczędności, pożyczone auto i jedno marzenie. Kierowca ${drv(0).name} zaczyna.`);
     return m.map((x) => `<div class="note"><small>${x.tag} · ${x.from}</small><p>${esc(x.text)}</p></div>`).join('');
@@ -659,7 +674,7 @@
       ['Miejsca w top 10', places.filter((p) => p <= 10).length], ['Przejechane próby', runs.length], ['Czyste próby', runs.filter((p) => !p.err).length],
       ['Pachołki', errors('pacholek')], ['Przestrzelone zakręty', errors('przestrzelenie')], ['Obroty', errors('obrot')], ['Uszkodzenia', errors('uszkodzenie')]
     ];
-    const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), esc((carById(l.car) || { name: 'Auto od kolegi' }).name), l.aggr, l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
+    const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), esc(carName(l.car)), l.aggr, l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
     return '<div class="col"><button data-act="person" data-val="">‹ Dziennik zespołu</button></div>' + row(
       panel(kierowca(i), kv([['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? 'A' : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', START_OVERALL], ['Doświadczenie', experienceMain(i)], ['Następny rajd', nextRally(i)]])),
       panel('Statystyki ze startów', kv(stats)),
@@ -681,12 +696,11 @@
   }
   function cars() {
     const c = S.cars.find((x) => x.id === carSel);
-    const owner = (x) => x.own ? 'zespół' : 'wynajęte od kolegi';
     const km = (x) => x.odo.toLocaleString('pl-PL') + ' km';
-    if (!c) return panel('Samochody', table(['Auto', 'Klasa', 'Rok', 'Przebieg', 'Własność', 'Stan'], S.cars.map((x) => [link('car', x.id, x.name), x.klasa, x.rok, km(x), owner(x), x.damages ? 'po naprawach: ' + x.damages : 'całe'])), true);
+    if (!c) return panel('Samochody', table(['Auto', 'Klasa', 'Rok', 'Przebieg', 'Stan'], S.cars.map((x) => [link('car', x.id, x.name), x.klasa, x.rok, km(x), x.damages ? 'po naprawach: ' + x.damages : 'całe'])), true);
     const starts = S.log.filter((l) => l.car === c.id).reverse().map((l) => [esc(l.name), esc(drv(l.driver).name), l.place + '/30', fmt(l.total)]);
     return '<div class="col"><button data-act="car" data-val="">‹ Wszystkie samochody</button></div>' + row(
-      panel(c.name, kv([['Klasa', c.klasa], ['Rok', c.rok], ['Przebieg', km(c)], ['Własność', owner(c)], ['Uszkodzenia dotąd', c.damages]])),
+      panel(c.name, kv([['Klasa', c.klasa], ['Rok', c.rok], ['Przebieg', km(c)], ['Uszkodzenia dotąd', c.damages]].concat(c.own ? [['Forma', 'własność zespołu']] : [['Forma', 'opcja: wynajem'], ['Koszt wynajmu', zl(c.rent) + ' za start'], ['Wynajmujący', esc(c.lender)]]))),
       panel('Opony', table(['Komplet', 'Stan'], [['Letnie', num(c.tyres.summer) + '%'], ['Zimowe', num(c.tyres.winter) + '%']])),
       carDefaults(c),
       panel('Silnik, zawieszenie, hamulce', locked(3)),
@@ -720,13 +734,15 @@
       <label>Baza<select name="city"><option>Kraków</option><option>Warszawa</option><option>Wrocław</option></select></label>
       <label>Wiek<input name="age" type="number" min="18" max="70" value="26" required></label>
       <label>Nazwa zespołu<input name="team" maxlength="24" placeholder="Garaż nr 4"></label>
+      <fieldset class="offers"><legend>Trzech kolegów, trzy auta. Którym zaczynasz?</legend>${RENTALS.map((r) => `<label class="offer"><input type="radio" name="car" value="${r.id}" ${r.id === 'rent' ? 'checked' : ''}>
+        <span><strong>${r.name} · ${r.rok}</strong><small>${r.klasa} · ${r.odo.toLocaleString('pl-PL')} km · opony letnie ${r.tyres.summer}%, zimowe ${r.tyres.winter}%</small><small>${r.pitch}</small><small>Od: ${r.lender} · wynajem ${zl(r.rent)} za start</small></span></label>`).join('')}</fieldset>
       <button class="main">PODPISUJĘ</button></form>`, true)}</main>`;
   }
   const person = (d) => [(d.get('first') + ' ' + d.get('last')).trim(), d.get('age'), d.get('city')];
   function newGame(form) {
     const d = new FormData(form);
     S = { v: 2, city: d.get('city'), team: d.get('team').trim() || 'Garaż nr 4', seed: Math.floor(Math.random() * 1e9), money: 10000,
-      drivers: [newDriver(...person(d))], cars: [rented(182430, { summer: 50, winter: 90 })], entries: [], log: [], ledger: [{ what: 'oszczędności życia', sum: 10000 }], loan: false, pilot: null };
+      drivers: [newDriver(...person(d))], cars: [rented(d.get('car'))], entries: [], log: [], ledger: [{ what: 'oszczędności życia', sum: 10000 }], loan: false, pilot: null };
     tab = 'PULPIT';
   }
 
@@ -886,7 +902,7 @@
       const m = MARKET.find((x) => x.key === val);
       if (m && licensed(0) && !carById(m.key) && S.money >= m.price) {
         pay('auto: ' + m.name, -m.price);
-        // Pierwsze własne auto zastępuje to od kolegi.
+        // Pierwsze własne auto zastępuje wynajmowane.
         S.cars = S.cars.filter((c) => c.own || S.entries.some((e) => e.car === c.id));
         S.cars.push({ id: m.key, name: m.name, klasa: m.klasa, rok: m.rok, odo: m.odo, factor: m.factor, tyres: { summer: 80, winter: 80 }, own: true, damages: 0 });
       }

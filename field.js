@@ -12,7 +12,7 @@
   ];
   const COMPOUNDS = ['miękka', 'średnia', 'twarda'];
   // Auta zespołu: id -> [klasa w KJS, klasa w cyklach]
-  const OWN = { rent: ['K2', 'N2'], h14: ['K1', 'A5'], h16: ['K2', 'N2'], c20: ['K3', 'N3'] };
+  const OWN = { rent: ['K2', 'N2'], rentk1: ['K1', 'A5'], rentcivic: ['K2', 'N2'], h14: ['K1', 'A5'], h16: ['K2', 'N2'], c20: ['K3', 'N3'] };
 
   const official = (type) => type === 'A' || type === 'B';
   const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];

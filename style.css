@@ -110,6 +110,13 @@ input[type=search]{max-width:420px}
 .skill .bar span{background:var(--muted)}
 .skill.good .bar span{background:var(--accent)}
 .cells.three{grid-template-columns:repeat(3,1fr);margin:6px 0}
+.offers{border:1px solid var(--line);padding:6px;margin:6px 0;min-width:0}
+.offers legend{padding:0 4px}
+.offers label.offer{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);padding:6px 8px;margin:4px 0;cursor:pointer}
+.offers label.offer input{width:auto;margin:3px 0 0}
+.offers label.offer:has(input:checked){border-color:var(--accent);background:var(--head)}
+.offer span{display:flex;flex-direction:column;gap:2px}
+.offer small{color:var(--muted)}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}
