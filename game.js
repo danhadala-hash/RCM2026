@@ -24,16 +24,16 @@
     B: ['Rajd Podhala', 'Rajd Bieszczad', 'Rajd Karkonoszy', 'Rajd Kaszub']
   };
   const MARKET = [
-    { key: 'h14', name: 'Hatchback 1.4', klasa: 'A5', rok: 2004, odo: 164000, price: 9500, factor: 0 },
-    { key: 'h16', name: 'Hatchback 1.6 Sport', klasa: 'N2', rok: 2007, odo: 121000, price: 12000, factor: -0.01 },
-    { key: 'c20', name: 'Coupé 2.0', klasa: 'N3', rok: 2009, odo: 87000, price: 18000, factor: -0.025 }
+    { key: 'h14', name: 'Peugeot 106', engine: '1.4 · 75 KM', klasa: 'A5', rok: 2004, odo: 164000, price: 9500, factor: 0 },
+    { key: 'h16', name: 'Citroën C2', engine: '1.6 · 125 KM', klasa: 'N2', rok: 2007, odo: 121000, price: 12000, factor: -0.01 },
+    { key: 'c20', name: 'Renault Clio', engine: '2.0 · 172 KM', klasa: 'N3', rok: 2009, odo: 87000, price: 18000, factor: -0.025 }
   ];
   // Kolega: amator, nigdy nie jechał w rajdzie.
   const FRIEND = { first: 'Tomek', last: 'Nowicki' }, FRIEND_NAME = `${FRIEND.first} ${FRIEND.last}`;
   const PILOTS = ['Anna Wilczek', 'Marek Sowiński', 'Kuba Lis'];
 
   let S;
-  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, personSel = null, who = 0, filter = 'ALL', chartOs = 'gap', chartGen = 'place', rtab = null, etab = 'driver', cards = [], dbTab = 'drivers', dbQuery = '', dbSel = null;
+  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, personSel = null, who = 0, filter = 'ALL', chartOs = 'gap', chartGen = 'place', rtab = null, etab = 'driver', cards = [], dbTab = 'drivers', dbQuery = '';
 
   // ---- czas, formaty
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,9 +76,9 @@
   const newDriver = (name, age, city) => ({ name, age, city, km: 0, done: 0, setup: { tyre: 'summer', pressure: 2.2, aggr: 5, pilot: 'none' } });
   // Trzy auta na start: każde od innego kolegi. 'rent' to także auto ze starych zapisów.
   const RENTALS = [
-    { id: 'rentk1', name: 'Fiat Seicento', klasa: 'K1', rok: 2003, odo: 138200, factor: 0.01, rent: 300, tyres: { summer: 80, winter: 90 }, lender: 'Michał Dudek', pitch: 'Tani i prosty. Najwolniejszy z trójki, ale opony prawie nowe.' },
+    { id: 'rentk1', name: 'Fiat Seicento', klasa: 'K1', rok: 2003, odo: 138200, factor: 0.01, rent: 300, tyres: { summer: 80, winter: 90 }, lender: 'Michał Dudek', pitch: 'Tani i prosty. Najsłabszy silnik z trójki, ale opony prawie nowe.' },
     { id: 'rent', name: 'Peugeot 206', klasa: 'K2', rok: 2004, odo: 182430, factor: 0, rent: 400, tyres: { summer: 50, winter: 90 }, lender: FRIEND_NAME, pitch: 'Środek stawki. Dobre zimówki, letnie w połowie.' },
-    { id: 'rentcivic', name: 'Honda Civic', klasa: 'K2', rok: 1999, odo: 241800, factor: -0.012, rent: 550, tyres: { summer: 30, winter: 60 }, lender: 'Paweł Wróbel', pitch: 'Najszybsza, ale droga, z dużym przebiegiem i zjechanymi oponami.' }
+    { id: 'rentcivic', name: 'Honda Civic', klasa: 'K2', rok: 1999, odo: 241800, factor: -0.012, rent: 550, tyres: { summer: 30, winter: 60 }, lender: 'Paweł Wróbel', pitch: 'Najmocniejszy silnik, ale drogi wynajem, duży przebieg i zjechane opony.' }
   ];
   const rentalOf = (id) => RENTALS.find((r) => r.id === id) || RENTALS[1];
   const rented = (id, odo, tyres) => {
@@ -89,7 +89,7 @@
   function migrate(s) {
     if (s && s.v === 2) {
       // Bezimienne „auto od kolegi” dostaje model i rocznik.
-      s.cars = s.cars.map((c) => c.own || c.lender ? c : Object.assign(rented('rent', c.odo, c.tyres), { damages: c.damages, setup: c.setup }));
+      s.cars = s.cars.map((c) => c.own ? Object.assign(c, { name: (MARKET.find((m) => m.key === c.id) || c).name }) : c.lender ? c : Object.assign(rented('rent', c.odo, c.tyres), { damages: c.damages, setup: c.setup }));
     }
     if (!s || s.v === 2) return s;
     const team = s.team || 'Garaż nr 4';
@@ -201,16 +201,16 @@
   const km0 = (v) => Math.round(v).toLocaleString('pl-PL') + ' km';
 
   const historyTable = (rows, withWho) => rows.length ? `<div class="wide-table">${table(['Kiedy'].concat(withWho ? ['Kto'] : [], ['Czym', 'Gdzie', 'Typ', 'Miejsce', 'Czas']),
-    rows.slice(0, 80).map((x) => [x.r.at ? when(x.r.at) : '—'].concat(withWho ? [riderLink(x.who)] : [], [esc(x.car), link('rally', x.r.id, esc(x.r.name)), TYPES[x.r.type].label, x.place + '/' + x.r.rows.length, `<span class="t">${fmt(x.total)}</span>`])))}</div>` +
+    rows.slice(0, 80).map((x) => [x.r.at ? when(x.r.at) : '—'].concat(withWho ? [riderLink(x.who)] : [], [vehLink(x.key), link('rally', x.r.id, esc(x.r.name)), TYPES[x.r.type].label, x.place + '/' + x.r.rows.length, `<span class="t">${fmt(x.total)}</span>`])))}</div>` +
     (rows.length > 80 ? none(`Pokazuję 80 najnowszych z ${rows.length}.`) : '') : none('Jeszcze bez startów.');
-  const historyOf = (p) => p ? p.results.map((x) => ({ r: x.r, place: x.place, total: x.total, who: p.name, car: p.me != null && x.r.l ? carName(x.r.l.car) : p.car })) : [];
+  const historyOf = (p) => p ? p.results.map((x) => ({ r: x.r, place: x.place, total: x.total, who: p.name, key: p.me != null && x.r.l ? 'own:' + x.r.l.car : p.key })) : [];
   const backBar = () => '<div class="col"><button data-act="cardback">‹ Wróć</button></div>';
 
   function riderCard(name) {
     const info = riderInfo(name), p = knowledge().people.find((x) => x.name === name);
     const head = `<div class="who-head">${logo(info.team, 56)}<div><div class="big">${esc(name)}</div>${teamLink(info.team)}</div></div>`;
     return backBar() + row(
-      panel('Karta zawodnika', head + kv([['Wiek', esc(info.age)], ['Miasto', esc(info.city)], ['Overall', info.overall], ['Reputacja', info.rep], ['Reputacja zespołu', teamRep()], ['Doświadczenie', km0(info.km)], ['Auto', p ? esc(p.car) : '—'], ['Umiejętności', info.me != null ? link('person', info.me, 'Pełna karta') : 'ukryte']])),
+      panel('Karta zawodnika', head + kv([['Wiek', esc(info.age)], ['Miasto', esc(info.city)], ['Overall', info.overall], ['Reputacja', info.rep], ['Reputacja zespołu', teamRep()], ['Doświadczenie', km0(info.km)], ['Auto', p ? vehLink(p.key) : '—'], ['Umiejętności', info.me != null ? link('person', info.me, 'Pełna karta') : 'ukryte']])),
       panel('Wyniki', p ? kv([['Starty w bazie', p.results.length], ['Wygrane', wins(p)], ['Podia', podiums(p)], ['Najlepsze miejsce', best(p) || '—'], ['Średnie miejsce', average(p)]]) : none('—')),
       panel('Historia startów', historyTable(historyOf(p), false), true));
   }
@@ -237,13 +237,13 @@
       panel('Ludzie', `<div class="wide-table">${table(['Imię i nazwisko', 'Rola', 'Overall', 'Reputacja', 'Doświadczenie'], staff)}</div>` + (own ? locked(1) : ''), true),
       panel('Historia startów', historyTable(history, true), true));
   }
-  const cardPage = () => { const [type, name] = cards[cards.length - 1]; return type === 'team' ? teamCard(name) : riderCard(name); };
+  const cardPage = () => { const [type, name] = cards[cards.length - 1]; return type === 'team' ? teamCard(name) : type === 'vehicle' ? vehicleCard(name) : riderCard(name); };
 
   // ---- użyta strategia i dane do analizy (tylko własny zespół)
   const crewLabel = (c) => c === 'none' ? 'bez pilota' : c === 'friend' ? 'pilot bez opisu' : c ? 'pilot z opisem' : '—';
   const tyreLabel = (t) => t === 'winter' ? 'zimowe' : 'letnie';
   const usedStrategy = (ctx, p) => [`nastawienie ${p.aggr || '—'}`, `opony ${tyreLabel(ctx.tyre)}${p.tyreState != null ? ' ' + num(p.tyreState) + '% po próbie' : ''}`,
-    ctx.pressure ? `ciśnienie ${num(ctx.pressure)} bar` : 'ciśnienie —', crewLabel(ctx.crew), `auto ${esc(carName(ctx.car))}`].join(' · ');
+    ctx.pressure ? `ciśnienie ${num(ctx.pressure)} bar` : 'ciśnienie —', crewLabel(ctx.crew), `auto ${vehLink('own:' + ctx.car)}`].join(' · ');
 
   // Jeden wiersz na każdą przejechaną próbę: wszystko, co da się później porównać.
   function stageData(match) {
@@ -267,7 +267,7 @@
     const rows = stageData(match);
     if (!rows.length) return panel('Analiza prób · widzisz ją tylko Ty', none('Dane pojawią się po pierwszym zamkniętym meldunku.'), true);
     const all = `<div class="wide-table scroll">${table(['Kiedy', 'Rajd', 'PR', 'Kierowca', 'Auto', 'Trasa', 'Nawierzchnia', 'Pogoda', 'Nast.', 'Opony', 'Ciśn.', 'Pilot', 'Czas', 'Strata', 'Msc', 'Błąd'],
-      rows.slice(0, 200).map((x) => [x.at ? when(x.at) : '—', link('rally', 'p' + x.l.k, esc(x.l.name)), x.n + 1, esc(drv(x.l.driver).name), esc(carName(x.l.car)), x.t.route, x.t.surface, x.t.weather, x.aggr,
+      rows.slice(0, 200).map((x) => [x.at ? when(x.at) : '—', link('rally', 'p' + x.l.k, esc(x.l.name)), x.n + 1, esc(drv(x.l.driver).name), vehLink('own:' + x.l.car), x.t.route, x.t.surface, x.t.weather, x.aggr,
         `${tyreLabel(x.l.tyre)} ${num(x.p.tyreState)}%`, x.l.pressure ? num(x.l.pressure) : '—', crewLabel(x.l.crewPilot), `<span class="t">${fmt(x.p.time)}</span>`, `<span class="t">${x.lost ? gap(x.lost) : '—'}</span>`, x.place + '/30',
         x.p.err ? `${ERR_NAMES[x.p.err.type]} +${x.p.err.sec} s` : '—']))}</div>`;
     return panel('Analiza prób · widzisz ją tylko Ty', `<h3 class="sub">Według nastawienia</h3>${summary('Nastawienie', rows, (x) => x.aggr)}
@@ -281,8 +281,8 @@
     ['Co to jest KJS', 'Konkursowa jazda samochodem: 6 prób po 1,7 km. Startuje 30 załóg, co 30 sekund. Kolejne próby ruszają co 30 minut. KJS odbywa się co godzinę.'],
     ['Jak się zapisać', 'Na Pulpicie w „Nadchodzące rajdy” kliknij Zapisz. Samo zgłoszenie wystarcza: kierowca pojedzie, nawet gdy nic więcej nie ustawisz.'],
     ['Koszty', 'Wpisowe 300 zł, paliwo, opony i dojazd po 100 zł, do tego wynajem auta (cena w szczegółach auta). KJS nie daje nagród pieniężnych.'],
-    ['Nastawienie', 'Na start masz poziomy od 1 do 5; 5 to jazda normalna. Kolejne otwierają się z doświadczeniem: po kilometrach przejechanych na poprzednim poziomie. Wyższe daje szybszy czysty przejazd, ale częściej kończy się pachołkiem, przestrzelonym zakrętem, obrotem albo uszkodzeniem. Ustawisz je przed rajdem na każdą próbę i możesz zmieniać przed każdą nieprzejechaną.'],
-    ['Opony i warunki', 'Wybierasz letnie albo zimowe; zużywają się z każdym kilometrem. Na dziś zimowe są po prostu wolniejsze: warunki rajdu już widać, ale jeszcze nie wpływają na czasy.'],
+    ['Nastawienie', 'Na start masz poziomy od 1 do 5; 5 to jazda normalna. Kolejne otwierają się z doświadczeniem: po kilometrach przejechanych na poprzednim poziomie. Wyższe to odważniejsza jazda: większa stawka i większe ryzyko. Ile dokładnie, sprawdzisz tylko na trasie. Ustawisz je przed rajdem na każdą próbę i możesz zmieniać przed każdą nieprzejechaną.'],
+    ['Opony i warunki', 'Wybierasz letnie albo zimowe; zużywają się z każdym kilometrem. Które i kiedy się opłaca, pokażą Twoje dane.'],
     ['W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'],
     ['Cel', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, i zdobądź licencję A. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`]
   ];
@@ -290,13 +290,51 @@
     ['SKJS', '8 prób po 2,5 km, co godzinę. Potrzebne własne auto.'],
     ['Cykl A', 'Oficjalne rajdy: 6 odcinków po 10 km, co 4 godziny. Nagrody: 1. 5 000 zł, 2. 3 000 zł, 3. 2 000 zł, 4–10. po 800 zł. Potrzebne własne auto.'],
     ['Kredyt i giełda aut', `Kredyt ${zl(LOAN)} i ${zl(PARENTS)} od rodziców. Na giełdzie czekają trzy auta od 9 500 do 18 000 zł.`],
-    ['Pilot', 'Wybierasz jednego z trzech. Z pełnym opisem trasy jedzie się wyraźnie szybciej.'],
+    ['Pilot', 'Wybierasz jednego z trzech. Ktoś, kto czyta trasę, zanim ją zobaczysz.'],
     ['Drugi kierowca', 'Do zespołu może dołączyć ktoś jeszcze. Będziesz prowadzić dwóch kierowców naraz.'],
     ['Pieniądze', 'Nowe starty są droższe niż KJS. Pilnuj kasy: nagrody dostaje tylko pierwsza dziesiątka cyklu.']
   ];
   const introNeeded = () => !S.seenIntro && !S.log.length && !S.entries.length;
   const licenceNews = () => licensed(0) && !S.seenLicence && S.drivers.length < 2 && !S.pilot;
   const briefing = (title, lead, items, act, button) => panel(title, `<p>${lead}</p>${kv(items)}<div class="btns"><button class="main" data-act="ack" data-val="${act}">${button}</button></div>`, true);
+
+  // ---- pojazdy: klucz 'own:<id>' to auto naszego zespołu, 'bot:<nr>' to auto rywala
+  const km1 = (v) => v.toLocaleString('pl-PL') + ' km';
+  function vehicle(key) {
+    const [kind, id] = key.split(':');
+    if (kind === 'bot') {
+      const v = F.botVehicle(Number(id)), name = fieldOf(rally('KJS', 0))[Number(id)].name;
+      return Object.assign(v, { key, team: F.profile(Number(id), name).team, idx: Number(id), cage: true });
+    }
+    const c = carById(id) || MARKET.find((m) => m.key === id) || rentalOf(id), market = MARKET.find((m) => m.key === id);
+    return { key, id, name: c.name, rok: c.rok, odo: c.odo, engine: market ? market.engine : F.ENGINES[c.name], kjs: F.classOf(id, 'KJS'), cyc: F.classOf(id, 'A'), team: S.team, car: carById(id), cage: !!market };
+  }
+  const vehLink = (key) => !key ? '—' : `<button class="link" data-act="vehicle" data-val="${key}">${esc(vehicle(key).name)}</button>`;
+  const specLine = (v) => `${v.rok} · ${v.engine} · ${km1(v.odo)}`;
+  // Nazwiska ze starych zapisów mogą nie mieć już auta w stawce.
+  const carKeyOf = (name) => ownDriver(name) >= 0 ? 'own:' + S.cars[S.cars.length - 1].id : botIndex(name) >= 0 ? 'bot:' + botIndex(name) : null;
+  const allVehicles = () => S.cars.map((c) => 'own:' + c.id).concat(F.field('KJS', 0).map((_, i) => 'bot:' + i));
+
+  function vehicleCard(key) {
+    const v = vehicle(key), own = v.car, [brand, ...model] = v.name.split(' ');
+    const { people } = knowledge();
+    const history = v.idx != null ? historyOf(people.find((p) => p.key === key))
+      : people.filter((p) => p.me != null).flatMap(historyOf).filter((x) => x.key === key);
+    history.sort((a, b) => b.r.at - a.r.at);
+    const homolog = [['KJS', true], ['SKJS', v.cage], ['Cykl A', v.cage], ['Cykl B', false]].map(([a, ok]) => [a, ok ? 'dopuszczony' : '<span class="fixed">brak homologacji</span>']);
+    const safety = [['Klatka bezpieczeństwa', v.cage ? 'homologowana' : 'brak'], ['Fotele', v.cage ? 'kubełkowe' : 'seryjne'], ['Pasy', v.cage ? 'czteropunktowe' : 'seryjne'], ['Gaśnica', v.cage ? 'w kabinie' : 'samochodowa']];
+    const parts = CAR_PARTS.map(([group, list]) => `<div>${table([group, 'Sprzęt'], list.map(([a, b]) => [a, b]))}</div>`).join('');
+    let mine = '';
+    if (own) {
+      mine = row(panel('Stan · widzisz go tylko Ty', kv([['Opony letnie', num(own.tyres.summer) + '%'], ['Opony zimowe', num(own.tyres.winter) + '%'], ['Uszkodzenia dotąd', own.damages]]
+        .concat(own.own ? [['Forma', 'własność zespołu']] : [['Forma', 'opcja: wynajem'], ['Koszt wynajmu', zl(own.rent) + ' za start'], ['Wynajmujący', esc(own.lender)]]))), carDefaults(own));
+    }
+    return backBar() + row(
+      panel('Karta pojazdu', `<div class="big">${esc(v.name)}</div><p>${teamLink(v.team)}</p>` + kv([['Marka', esc(brand)], ['Model', esc(model.join(' '))], ['Rocznik', v.rok], ['Przebieg', km1(v.odo)], ['Silnik', v.engine], ['Klasa KJS / cykl', `${v.kjs} / ${v.cyc}`]])),
+      panel('Klatka i bezpieczeństwo', kv(safety) + '<h3 class="sub">Homologacja</h3>' + table(['Rajdy', 'Status'], homolog))) +
+      mine + row(panel('Sprzęt', `<div class="skills">${parts}</div>`, true), panel('Historia startów', historyTable(history, true), true)) +
+      (own ? analysis((l) => l.car === v.id) : '');
+  }
 
   // ---- klasyfikacje i telemetria
   const gap = (sec) => '+' + fmt(sec);
@@ -306,9 +344,9 @@
   function crewOf(ctx) {
     const bots = F.field(ctx.type, ctx.seed);
     return (idx) => {
-      if (idx < 29) return bots[idx];
+      if (idx < 29) return Object.assign({ key: 'bot:' + idx }, bots[idx]);
       const car = carById(ctx.car) || { name: carName(ctx.car) };
-      return { car: car.name, klasa: F.classOf(ctx.car, ctx.type), tyre: ctx.tyre === 'winter' ? 'zimowe' : 'letnie', state: ctx.state, compound: ctx.type === 'A' || ctx.type === 'B' ? 'średnia' : 'drogowa' };
+      return { key: 'own:' + ctx.car, car: car.name, klasa: F.classOf(ctx.car, ctx.type), tyre: ctx.tyre === 'winter' ? 'zimowe' : 'letnie', state: ctx.state, compound: ctx.type === 'A' || ctx.type === 'B' ? 'średnia' : 'drogowa' };
     };
   }
   // Wiersze próby z komentarzami; nasz kierowca dostaje ten sam komentarz w radiu i w tabeli.
@@ -319,9 +357,9 @@
     return rows.map((x, k) => Object.assign(x, { said: said[k] }));
   }
   function stageTable(rows, numbers, metaAt) {
-    return `<div class="wide-table">${table(['M', 'Nr', 'Kierowca', 'Klasa', 'Auto', 'Opony', 'Mieszanka', 'Na mecie', 'Czas', 'Strata', 'Komentarz'], rows.map((x, i) => {
+    return `<div class="wide-table comments">${table(['M', 'Nr', 'Kierowca', 'Klasa', 'Auto', 'Opony', 'Mieszanka', 'Na mecie', 'Czas', 'Strata', 'Komentarz'], rows.map((x, i) => {
       const c = x.crew, who = riderLink(x.name);
-      return [i + 1, numbers[x.idx] + 1, who, c.klasa, esc(c.car), `${c.tyre} ${Math.round(x.me && x.state != null ? x.state : c.state)}%`, c.compound, metaAt ? clock(metaAt(x)) : '—', `<span class="t">${fmt(x.total)}</span>`, `<span class="t">${i ? behind(x.total, rows[0].total) : ''}</span>`, x.said];
+      return [i + 1, numbers[x.idx] + 1, who, c.klasa, vehLink(c.key), `${c.tyre} ${Math.round(x.me && x.state != null ? x.state : c.state)}%`, c.compound, metaAt ? clock(metaAt(x)) : '—', `<span class="t">${fmt(x.total)}</span>`, `<span class="t">${i ? behind(x.total, rows[0].total) : ''}</span>`, x.said];
     }))}</div>`;
   }
 
@@ -393,7 +431,7 @@
     // Opony i ciśnienie należą do auta i konkretnego startu, nie do kierowcy.
     const wheels = entry ? `<strong>Opony na ten start</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}` : '';
     return panel(title, `${wheels}<strong>Pilot</strong>${pilot}
-      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>${odds(s.aggr, TYPES[entry ? entry.type : 'KJS'].stages[0].km, !!entry)} Ryzyko ${risk(s.aggr)}. ${experienceAt(i, s.aggr)} ${nextLevel(i)}</p>`, true);
+      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>${experienceAt(i, s.aggr)} ${nextLevel(i)}</p>`, true);
   }
 
   // ---- ustawienia auta
@@ -435,10 +473,8 @@
     while (m < E.ERR.length && (km[m] || 0) >= levelNeed(m + 1)) m++;
     return m;
   }
-  function nextLevel(i) {
-    const m = maxAggr(i);
-    return m >= E.ERR.length ? 'Wszystkie poziomy nastawienia otwarte.' : `Nastawienie ${m + 1} otworzy się po kolejnych ${num(levelNeed(m + 1) - (experience(i)[m] || 0))} km na ${m}.`;
-  }
+  // Progi nie są nigdzie pokazane: gracz sam odkrywa, jak działa gra.
+  const nextLevel = (i) => maxAggr(i) >= E.ERR.length ? '' : 'Nowe poziomy nastawienia otwierają się z doświadczeniem.';
 
   // ---- plan na próby: można go ustawić przed rajdem i zmieniać dla każdej nieprzejechanej próby
   function planEditor(e) {
@@ -446,9 +482,9 @@
     const rows = TYPES[e.type].stages.map((st, k) => {
       const value = (e.setup.plan && e.setup.plan[k]) || e.setup.aggr, done = now >= myStart(e, k);
       const select = done ? `<strong>${value}</strong>` : `<select data-plan="${e.driver}|${k}" aria-label="Nastawienie na próbę ${k + 1}">${levels(Math.max(max, value)).map((a) => `<option value="${a}" ${a === value ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
-      return [`Próba ${k + 1}`, num(st.km) + ' km', select, `${E.ERR[value - 1]}%`, done ? 'już ruszyła' : 'można zmienić'];
+      return [`Próba ${k + 1}`, num(st.km) + ' km', select, done ? 'już ruszyła' : 'można zmienić'];
     });
-    return `<div class="wide-table">${table(['Próba', 'Długość', 'Nastawienie', 'Szansa błędu', 'Stan'], rows)}</div>`;
+    return `<div class="wide-table plan-table">${table(['Próba', 'Długość', 'Nastawienie', 'Stan'], rows)}</div>`;
   }
 
   // ---- warunki rajdu: trasa, nawierzchnia, pogoda
@@ -487,7 +523,7 @@
     const b = (k, v, label, on) => btn('set', `${e.driver}|${k}|${v}`, label, on, started(e));
     const press = u.pressure ? `<div class="btns">${b('press', -1, '−')}<span class="value">${num(s.pressure)} bar</span>${b('press', 1, '+')}</div>` : locked();
     const fixed = CAR_PARTS.map(([group, list]) => `<div>${table([group, 'Ustawienie'], list.map(([a, v]) => [a, `<span class="fixed">${v}</span>`]))}</div>`).join('');
-    return `<p><strong>${esc(car.name)}</strong> · ${car.klasa} · ${car.rok} · auto cywilne</p>
+    return `<p>${vehLink('own:' + car.id)} · ${specLine(vehicle('own:' + car.id))} · auto cywilne</p>
       <h3 class="sub">Do zmiany</h3><strong>Opony</strong><div class="btns">${['summer', 'winter'].map((t) => b('tyre', t, `${t === 'summer' ? 'Letnie' : 'Zimowe'} ${num(car.tyres[t])}%`, s.tyre === t)).join('')}</div>
       <strong>Ciśnienie</strong>${press}
       <h3 class="sub">Zablokowane w aucie cywilnym</h3><div class="skills">${fixed}</div>`;
@@ -496,7 +532,7 @@
     const i = e.driver, d = drv(i), s = e.setup;
     const all = levels(Math.max(maxAggr(i), s.aggr)).map((a) => btn('set', `${i}|aggr|${a}`, a, s.aggr === a && !s.plan, started(e))).join('');
     return `<p>${riderLink(d.name)} · overall ${START_OVERALL} · ${experienceMain(i)}</p>
-      <h3 class="sub">Strategia: wszystkie próby</h3><div class="btns">${all}</div><p>${odds(s.aggr, TYPES[e.type].stages[0].km)} ${experienceAt(i, s.aggr)}</p>
+      <h3 class="sub">Strategia: wszystkie próby</h3><div class="btns">${all}</div><p>${experienceAt(i, s.aggr)}</p>
       <h3 class="sub">Strategia na każdą próbę</h3>${planEditor(e)}<p><small>${nextLevel(i)} Domyślne nastawienie kierowcy zmienisz na jego karcie.</small></p>`;
   }
   function pilotTab(e) {
@@ -510,7 +546,7 @@
   function teamTab(e) {
     const car = carById(e.car), cost = costItems(e.driver, e.type, car), prizes = TYPES[e.type].prizes;
     return `<p>${teamLink(S.team)} · w kasie ${zl(S.money)}</p>
-      ${kv([['Załoga', riderLink(drv(e.driver).name) + (e.setup.pilot === 'none' ? '' : ' + pilot')], ['Auto', esc(car.name)], ['Nagrody', prizes.length ? `1. ${zl(prizes[0])}, 2. ${zl(prizes[1])}, 3. ${zl(prizes[2])}, 4–10. ${zl(prizes[3])}` : 'brak']])}
+      ${kv([['Załoga', riderLink(drv(e.driver).name) + (e.setup.pilot === 'none' ? '' : ' + pilot')], ['Auto', vehLink('own:' + car.id)], ['Nagrody', prizes.length ? `1. ${zl(prizes[0])}, 2. ${zl(prizes[1])}, 3. ${zl(prizes[2])}, 4–10. ${zl(prizes[3])}` : 'brak']])}
       <h3 class="sub">Koszt startu (opłacony)</h3>${table(['Pozycja', 'Kwota'], cost.map(([a, x]) => [a, zl(x)]).concat([['<strong>razem</strong>', `<strong>${zl(cost.reduce((a, x) => a + x[1], 0))}</strong>`]]))}
       <h3 class="sub">Serwis i mechanicy</h3>${locked(2)}`;
   }
@@ -521,22 +557,14 @@
   }
 
   // ---- nastawienie między próbami
-  // Liczby dla analityka: ile daje czysty przejazd względem nastawienia 5 i jak często coś pójdzie źle.
-  function odds(a, km, wear = true) {
-    const gain = (a - 5) * E.gainPerPoint(a) * km * E.DEFAULTS.pace;
-    const diff = !gain ? 'punkt odniesienia' : `${gain > 0 ? '−' : '+'}${num(Math.abs(gain))} s na próbie względem 5`;
-    return `Czyste tempo: ${diff} · szansa błędu ${E.ERR[a - 1]}%${wear ? ` · opony −${num(E.wearPer10(a))}% na 10 km` : ''}.`;
-  }
-  const risk = (a) => a <= 3 ? 'niskie' : a <= 6 ? 'umiarkowane' : a <= 8 ? 'duże' : 'bardzo duże';
   function attitude(e, me) {
-    const st = TYPES[e.type].stages[0];
     // Zmiana dotyczy prób, na które załoga jeszcze nie ruszyła.
     const n = me.findIndex((_, k) => Date.now() < myStart(e, k));
     if (n < 0) return '';
     const now = me[n].aggr, max = Math.max(maxAggr(e.driver), now);
     const buttons = Array.from({ length: max }, (_, k) => btn('attitude', `${e.driver}|${k + 1}`, k + 1, now === k + 1)).join('');
-    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span><span>ryzyko ${risk(now)}</span></div>
-      <p class="odds">${odds(now, st.km)} ${experienceAt(e.driver, now)}</p>
+    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span></div>
+      <p class="odds">${experienceAt(e.driver, now)}</p>
       <p><small>Jedno kliknięcie ustawia wszystkie pozostałe próby; niżej zmienisz każdą osobno.</small></p><div class="btns">${buttons}</div>${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
   }
 
@@ -593,11 +621,11 @@
     const crew = F.field(r.type, r.seed), bots = fieldOf(r);
     const closed = Date.now() >= r.at || ours.some(started), slots = F.slots(r.seed);
     const from = ours.length ? ours[0].start : r.at;
-    const list = crew.map((c, i) => ({ name: bots[i].name, c, at: r.at - c.lead, slot: slots[i] }))
+    const list = crew.map((c, i) => ({ name: bots[i].name, c: Object.assign({ key: 'bot:' + i }, c), at: r.at - c.lead, slot: slots[i] }))
       .filter((x) => closed || x.at <= Date.now())
       .concat(ours.map((e) => ({ name: drv(e.driver).name, me: true, slot: slots[29], c: crewOf({ type: e.type, seed: e.seed, car: e.car, tyre: e.setup.tyre, state: e.setup.tyreState })(29) })))
       .sort((a, b) => a.slot - b.slot);
-    const rows = list.map((x) => { const p = riderInfo(x.name); return [x.slot + 1, clock(crewStart({ type: r.type, start: from }, x.slot, 0)), riderLink(x.name), teamLink(p.team), p.overall, p.rep, teamRep(), km0(p.km), x.c.klasa, esc(x.c.car), `${x.c.tyre} ${Math.round(x.c.state)}%`, x.c.compound, x.me ? 'nasz zespół' : when(x.at)]; });
+    const rows = list.map((x) => { const p = riderInfo(x.name); return [x.slot + 1, clock(crewStart({ type: r.type, start: from }, x.slot, 0)), riderLink(x.name), teamLink(p.team), p.overall, p.rep, teamRep(), km0(p.km), x.c.klasa, `${vehLink(x.c.key)}<small class="spec">${specLine(vehicle(x.c.key))}</small>`, `${x.c.tyre} ${Math.round(x.c.state)}%`, x.c.compound, x.me ? 'nasz zespół' : when(x.at)]; });
     return panel(`Lista startowa · ${list.length}/30`, rows.length ? `<div class="wide-table">${table(['Nr', 'Start PR1', 'Zawodnik', 'Zespół', 'Overall', 'Rep.', 'Rep. zespołu', 'Doświadczenie', 'Klasa', 'Auto', 'Opony', 'Mieszanka', 'Zgłoszenie'], rows)}</div>` : none('Jeszcze nikt się nie zgłosił.'), true);
   }
 
@@ -674,14 +702,13 @@
   // Kierowcy i auta z wynikami policzonymi z zakończonych rajdów.
   function knowledge() {
     const done = completed(), people = new Map();
-    const person = (name, car, me) => {
-      if (!people.has(name)) people.set(name, { name, car, me, results: [] });
+    const person = (name, me) => {
+      if (!people.has(name)) { const key = carKeyOf(name); people.set(name, { name, key, car: key ? vehicle(key).name : '—', me, results: [] }); }
       return people.get(name);
     };
-    S.drivers.forEach((d, i) => person(d.name, (S.cars[S.cars.length - 1] || {}).name || '—', i));
-    const crew = F.field('KJS', 0);
-    fieldOf(rally('KJS', 0)).forEach((b, idx) => person(b.name, crew[idx].car, null));
-    done.forEach((r) => r.rows.forEach((x, k) => person(x.name, '—', null).results.push({ r, place: k + 1, total: x.total })));
+    S.drivers.forEach((d, i) => person(d.name, i));
+    fieldOf(rally('KJS', 0)).forEach((b) => person(b.name, null));
+    done.forEach((r) => r.rows.forEach((x, k) => person(x.name, null).results.push({ r, place: k + 1, total: x.total })));
     return { done, people: Array.from(people.values()) };
   }
   const best = (p) => p.results.length ? Math.min(...p.results.map((x) => x.place)) : null;
@@ -693,19 +720,14 @@
     const q = plain(dbQuery.trim()), { done, people } = knowledge();
     const match = (...texts) => !q || plain(texts.join(' ')).includes(q);
     const wide = (head, rows) => rows.length ? `<div class="wide-table">${table(head, rows)}</div>` : none('Nic nie pasuje do wyszukiwania.');
-    const open = (type, name) => `<button class="link" data-act="dbsel" data-val="${type}|${esc(name)}">${esc(name)} ›</button>`;
     if (dbTab === 'drivers') {
       return wide(['Zawodnik', 'Zespół', 'Overall', 'Auto', 'Starty', 'Wygrane', 'Podia', 'Najlepsze', 'Średnie'], people.filter((p) => match(p.name, p.car, riderInfo(p.name).team))
         .sort((a, b) => wins(b) - wins(a) || podiums(b) - podiums(a) || a.name.localeCompare(b.name, 'pl'))
-        .map((p) => [riderLink(p.name), teamLink(riderInfo(p.name).team), START_OVERALL, esc(p.car), p.results.length, wins(p), podiums(p), best(p) || '—', average(p)]));
+        .map((p) => [riderLink(p.name), teamLink(riderInfo(p.name).team), START_OVERALL, vehLink(p.key), p.results.length, wins(p), podiums(p), best(p) || '—', average(p)]));
     }
     if (dbTab === 'cars') {
-      const cars = F.CARS.map(([name, kjs, cyc]) => ({ name, klasa: `${kjs} / ${cyc}` }))
-        .concat(S.cars.map((c) => ({ name: c.name, klasa: `${F.classOf(c.id, 'KJS')} / ${F.classOf(c.id, 'A')}` })));
-      return wide(['Auto', 'Klasa KJS / cykl', 'Kierowcy', 'Wygrane'], cars.filter((c) => match(c.name, c.klasa)).map((c) => {
-        const who_ = people.filter((p) => p.car === c.name);
-        return [open('car', c.name), c.klasa, who_.length, who_.reduce((a, p) => a + wins(p), 0)];
-      }));
+      return wide(['Auto', 'Rocznik', 'Przebieg', 'Silnik', 'Klasa', 'Zespół', 'Wygrane'], allVehicles().map(vehicle).filter((v) => match(v.name, v.engine, v.team, v.rok))
+        .map((v) => [vehLink(v.key), v.rok, km1(v.odo), v.engine, `${v.kjs} / ${v.cyc}`, teamLink(v.team), people.filter((p) => p.key === v.key).reduce((a, p) => a + wins(p), 0)]));
     }
     if (dbTab === 'rallies') {
       const soon = schedule(Date.now(), Date.now() + 24 * HOUR).filter((r) => !TYPES[r.type].locked);
@@ -720,13 +742,7 @@
       .map(({ t, members }) => [logo(t.name, 28), teamLink(t.name), esc(t.city), members.map((p) => riderLink(p.name)).join(' · '), teamRep(), members.reduce((a, p) => a + wins(p), 0)])) +
       '<p>Zespoły prawdziwych graczy pojawią się razem z grą online.</p>';
   }
-  function dbCard() {
-    const name = dbSel.split('|')[1], { people } = knowledge(), users = people.filter((p) => p.car === name);
-    return '<div><button data-act="dbsel" data-val="">‹ Baza wiedzy</button></div>' +
-      panel(esc(name), users.length ? table(['Zawodnik', 'Starty', 'Wygrane', 'Najlepsze'], users.map((p) => [riderLink(p.name), p.results.length, wins(p), best(p) || '—'])) : none('Nikt tym autem nie jeździ.'), true);
-  }
   function database() {
-    if (dbSel) return dbCard();
     const tabs = tabbar([['drivers', 'Kierowcy'], ['cars', 'Auta'], ['rallies', 'Rajdy'], ['teams', 'Gracze i zespoły']], dbTab, 'dbtab');
     return panel('Baza wiedzy', `<input id="dbq" type="search" placeholder="Szukaj: kierowca, auto, rajd, zespół" value="${esc(dbQuery)}" aria-label="Szukaj w bazie">${tabs}
       <p><small>Wyniki z rajdów zakończonych w ostatnich 24 godzinach i z naszych startów.</small></p><div id="db-results">${dbResults()}</div>`, true);
@@ -862,7 +878,7 @@
       ['Miejsca w top 10', places.filter((p) => p <= 10).length], ['Przejechane próby', runs.length], ['Czyste próby', runs.filter((p) => !p.err).length],
       ['Pachołki', errors('pacholek')], ['Przestrzelone zakręty', errors('przestrzelenie')], ['Obroty', errors('obrot')], ['Uszkodzenia', errors('uszkodzenie')]
     ];
-    const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), esc(carName(l.car)), l.aggr, l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
+    const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), vehLink('own:' + l.car), l.aggr, l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
     return '<div class="col"><button data-act="person" data-val="">‹ Dziennik zespołu</button></div>' + row(
       panel('Karta zawodnika · ' + esc(d.name), kv([['Zespół', teamLink(S.team)], ['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? 'A' : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', START_OVERALL], ['Doświadczenie', experienceMain(i)], ['Następny rajd', nextRally(i)]])),
       panel('Statystyki ze startów', kv(stats)),
@@ -883,22 +899,13 @@
       kv([['Licencja', licensed(i) ? 'A' : 'brak'], ['Brakuje', num(Math.max(0, LICENCE_KM - d.km)) + ' km'], ['KJS-ów do końca', licensed(i) ? 0 : Math.ceil((LICENCE_KM - d.km) / 10.2)]]))));
   }
   function cars() {
-    const c = S.cars.find((x) => x.id === carSel);
-    const km = (x) => x.odo.toLocaleString('pl-PL') + ' km';
-    if (!c) return panel('Samochody', table(['Auto', 'Klasa', 'Rok', 'Przebieg', 'Stan'], S.cars.map((x) => [link('car', x.id, x.name), x.klasa, x.rok, km(x), x.damages ? 'po naprawach: ' + x.damages : 'całe'])), true);
-    const starts = S.log.filter((l) => l.car === c.id).reverse().map((l) => [esc(l.name), esc(drv(l.driver).name), l.place + '/30', fmt(l.total)]);
-    return '<div class="col"><button data-act="car" data-val="">‹ Wszystkie samochody</button></div>' + row(
-      panel(c.name, kv([['Klasa', c.klasa], ['Rok', c.rok], ['Przebieg', km(c)], ['Uszkodzenia dotąd', c.damages]].concat(c.own ? [['Forma', 'własność zespołu']] : [['Forma', 'opcja: wynajem'], ['Koszt wynajmu', zl(c.rent) + ' za start'], ['Wynajmujący', esc(c.lender)]]))),
-      panel('Opony', table(['Komplet', 'Stan'], [['Letnie', num(c.tyres.summer) + '%'], ['Zimowe', num(c.tyres.winter) + '%']])),
-      carDefaults(c),
-      panel('Silnik, zawieszenie, hamulce', locked(3)),
-      panel('Starty tym autem', starts.length ? table(['Rajd', 'Kierowca', 'Miejsce', 'Czas'], starts) : none('Jeszcze nic nie przejechane.'), true)) + analysis((l) => l.car === c.id);
+    return panel('Samochody', `<div class="wide-table">${table(['Auto', 'Rocznik', 'Przebieg', 'Silnik', 'Klasa', 'Stan'], S.cars.map((x) => [vehLink('own:' + x.id), x.rok, km1(x.odo), vehicle('own:' + x.id).engine, x.klasa, x.damages ? 'po naprawach: ' + x.damages : 'całe']))}</div>`, true);
   }
   function market() {
     if (!licensed(0)) return row(panel('Auta', locked(3)), panel('Piloci i mechanicy', locked(3)));
     const loan = S.loan ? '' : panel('Kredyt na auto', `<p>${zl(LOAN)} na rok, rata ok. 1 400 zł. Rodzice dokładają ${zl(PARENTS)}.</p><button class="main" data-act="loan">BIORĘ KREDYT</button>`, true);
-    const offers = MARKET.map((m) => [m.name, m.klasa, m.rok, m.odo.toLocaleString('pl-PL') + ' km', zl(m.price), carById(m.key) ? 'kupione' : btn('buy', m.key, 'Kup', false, S.money < m.price)]);
-    return loan + panel('Giełda aut', table(['Auto', 'Klasa', 'Rok', 'Przebieg', 'Cena', ''], offers), true) + panel('Piloci i mechanicy', locked(3), true);
+    const offers = MARKET.map((m) => [m.name, m.klasa, m.engine, m.rok, m.odo.toLocaleString('pl-PL') + ' km', zl(m.price), carById(m.key) ? 'kupione' : btn('buy', m.key, 'Kup', false, S.money < m.price)]);
+    return loan + panel('Giełda aut', table(['Auto', 'Klasa', 'Silnik', 'Rocznik', 'Przebieg', 'Cena', ''], offers), true) + panel('Piloci i mechanicy', locked(3), true);
   }
   const money = () => row(panel('Kasa', kv([['Stan', `<strong>${zl(S.money)}</strong>`], ['Kredyt', S.loan ? `${zl(LOAN)}, rata ok. 1 400 zł (spłata jeszcze nienaliczana)` : 'brak']])),
     panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).reverse().map((x) => x.r))));
@@ -1064,13 +1071,13 @@
     if (!b || !S) return;
     const { act, val } = b.dataset;
     // Karty zawodników i zespołów leżą nad bieżącą stroną; przejście gdzie indziej je zamyka.
-    if (['tab', 'rally', 'person', 'pilot', 'car', 'defaults', 'pick', 'dbsel'].includes(act)) cards = [];
-    if (act === 'rider' || act === 'team') { cards.push([act, val]); window.scrollTo(0, 0); }
+    if (['tab', 'rally', 'person', 'pilot', 'defaults', 'pick'].includes(act)) cards = [];
+    if (act === 'rider' || act === 'team' || act === 'vehicle') { cards.push([act, val]); window.scrollTo(0, 0); }
     if (act === 'cardback') { cards.pop(); window.scrollTo(0, 0); }
     if (act === 'nologo') delete S.logo;
     if (act === 'pilot') tab = 'ZESPÓŁ';
     if (act === 'rally' && tab !== 'RAJDY') { tab = 'RAJDY'; rtab = null; }
-    if (act === 'tab') { tab = val; personSel = null; dbSel = null; rtab = null; rallySel = null; carSel = null; stageSel = null; window.scrollTo(0, 0); }
+    if (act === 'tab') { tab = val; personSel = null; rtab = null; rallySel = null; stageSel = null; window.scrollTo(0, 0); }
     if (act === 'mine') mine = val === '1';
     if (act === 'chartOs') chartOs = val;
     if (act === 'chartGen') chartGen = val;
@@ -1090,9 +1097,7 @@
     if (act === 'pilot') { personSel = val; window.scrollTo(0, 0); }
     if (act === 'rtab') rtab = val;
     if (act === 'dbtab') dbTab = val;
-    if (act === 'dbsel') { dbSel = val || null; window.scrollTo(0, 0); }
     if (act === 'rally') { rallySel = val || null; stageSel = null; rtab = null; tab = 'RAJDY'; window.scrollTo(0, 0); }
-    if (act === 'car') { carSel = val || null; window.scrollTo(0, 0); }
     if (act === 'stage') stageSel = Number(val);
     if (act === 'enter') enter(val);
     if (act === 'carset') {

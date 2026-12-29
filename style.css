@@ -86,7 +86,7 @@ form label{max-width:360px}
 .sub{margin:10px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
 .wide-table{overflow-x:auto}
 .wide-table td{white-space:nowrap}
-.wide-table td:nth-child(11){white-space:normal;min-width:190px;color:var(--muted)}
+.wide-table.comments td:nth-child(11){white-space:normal;min-width:190px;color:var(--muted)}
 .us{color:var(--accent)}
 tr.me .us{color:inherit}
 .stat.next{align-items:flex-start;min-width:200px}
@@ -124,6 +124,8 @@ td .link{white-space:nowrap}
 .wide-table.scroll{max-height:420px;overflow:auto}
 .fixed{color:var(--muted)}
 td select{width:auto;min-width:56px}
+.plan-table{max-width:520px}
+.spec{display:block;color:var(--muted)}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}

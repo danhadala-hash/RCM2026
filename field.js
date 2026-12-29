@@ -31,6 +31,20 @@
     });
   }
 
+  // ---- pojazdy botów: model jak w stawce, do tego rocznik, przebieg i silnik (dane robocze)
+  const ENGINES = {
+    'Fiat Seicento': '1.1 · 54 KM', 'Peugeot 106': '1.4 · 75 KM', 'Citroën Saxo': '1.4 · 75 KM', 'Suzuki Swift': '1.3 · 85 KM',
+    'Peugeot 206': '1.4 · 75 KM', 'Opel Corsa': '1.4 · 90 KM', 'Ford Fiesta': '1.4 · 80 KM', 'Honda Civic': '1.6 · 125 KM', 'Citroën C2': '1.4 · 75 KM',
+    'Renault Clio': '2.0 · 172 KM', 'BMW E36': '1.8 · 115 KM', 'Volkswagen Golf': '2.0 · 115 KM', 'Mazda MX-5': '1.8 · 140 KM'
+  };
+  function botVehicle(idx) {
+    const garage = E.rng(2026);
+    let car;
+    for (let k = 0; k <= idx; k++) car = CARS[Math.floor(garage() * CARS.length)];
+    const r = E.rng(5000 + idx);
+    return { name: car[0], kjs: car[1], cyc: car[2], rok: 1997 + Math.floor(r() * 12), odo: 60000 + Math.round(r() * 200) * 1000 + Math.floor(r() * 999), engine: ENGINES[car[0]] };
+  }
+
   // ---- świat botów: zespoły i karty zawodników (dane robocze, zmyślone)
   // [nazwa, miasto, kim są, skąd, dlaczego rajdy, ilu zawodników]
   const TEAMS = [
@@ -103,6 +117,6 @@
     return s;
   }
 
-  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile };
+  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);
