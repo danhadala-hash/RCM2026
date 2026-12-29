@@ -6,11 +6,11 @@
   const LICENCE_KM = 60;
   const RALLY_KM = E.STAGES.reduce((a, s) => a + s.km, 0);
   const ITEMS = [['wpisowe', 300], ['wynajem auta', 400], ['paliwo', 100], ['opony', 100], ['dojazd', 100]];
-  const TABS = ['PULPIT', 'RAJDY', 'ZAŁOGI', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
+  const TABS = ['PULPIT', 'RAJDY', 'ZAŁOGI', 'LICENCJE', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
   const app = document.getElementById('app');
 
   let S = load();
-  let tab = 'PULPIT', mine = true, view = '';
+  let tab = 'PULPIT', mine = true, view = '', stageSel = null, resultSel = null;
 
   function load() {
     try { return migrate(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
@@ -86,25 +86,67 @@
       <strong>Agresja</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk}.</p>${locked(2)}`, true);
   }
 
+  const seedFor = (i) => (S.seed + i * 7919 + 1) >>> 0;
+  const gap = (sec) => '+' + (sec < 59.95 ? num(sec) : fmt(sec));
+  // Lider z pełnym czasem, reszta ze stratą.
+  const classTable = (rows) => table(['M', 'Kierowca', 'Czas / strata'], []).replace('</table>', rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${i ? gap(x.total - rows[0].total) : fmt(x.total)}</td></tr>`).join('') + '</table>');
+  const stageRows = (me, bots, i) => bots.map((b) => ({ name: b.name, total: b.times[i], me: false })).concat({ name: S.name, total: me[i].time, me: true }).sort((a, b) => a.total - b.total);
+
+  function chart(title, values, label, max) {
+    const W = 320, H = 130, step = W / 6;
+    const bars = values.map((v, i) => {
+      const h = Math.max(2, v / (max || 1) * 90);
+      return `<rect x="${i * step + 10}" y="${110 - h}" width="${step - 20}" height="${h}" fill="${stageSel === i ? '#ffb000' : '#5fd38d'}"/><text x="${i * step + step / 2}" y="${104 - h}">${label(v)}</text>`;
+    }).join('');
+    const grid = [20, 50, 80, 110].map((y) => `<line x1="0" x2="${W}" y1="${y}" y2="${y}"/>`).join('');
+    const axis = [0, 1, 2, 3, 4, 5].map((i) => `<text x="${i * step + step / 2}" y="125">P${i + 1}</text>`).join('');
+    return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${grid}${bars}${axis}</svg></figure>`;
+  }
+
+  function telemetry(me, bots, n, i) {
+    const st = E.STAGES[i], p = me[i], rows = stageRows(me, bots, i);
+    const place = rows.findIndex((x) => x.me) + 1;
+    const general = E.standings(S.name, me, bots, i + 1).find((x) => x.me).place;
+    const cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+    const gaps = [], places = [];
+    for (let k = 0; k < n; k++) {
+      gaps.push(me[k].time - stageRows(me, bots, k)[0].total);
+      places.push(E.standings(S.name, me, bots, k + 1).find((x) => x.me).place);
+    }
+    return `<div class="tele"><div class="tele-head"><span>TELEMETRIA · PRÓBA ${i + 1}</span><span>${esc(S.name)}</span></div>
+      <div class="cells">${cell('CZAS', fmt(p.time))}${cell('MSC OS', place + '/30')}${cell('STRATA', place === 1 ? '0,0' : gap(p.time - rows[0].total))}${cell('ŚR. PRĘDKOŚĆ', num(st.km / p.time * 3600) + ' km/h')}${cell('KARA', p.err ? '+' + p.err.sec + ' s' : '0 s')}${p.tyreState != null ? cell('OPONY', num(p.tyreState) + '%') : ''}${cell('MSC GEN', general + '/30')}</div>
+      <div class="charts">${chart('STRATA DO LIDERA PRÓBY [s]', gaps, (v) => num(v), Math.max(1, ...gaps))}${chart('MIEJSCE W GENERALCE', places.map((x) => 31 - x), (v) => 31 - v, 30)}</div>
+      <p class="radio">RADIO: „${comment(p)}”</p></div>`;
+  }
+
+  // n = liczba próbek z czasem; timeOf(i) podaje godzinę próby, której jeszcze nie ma.
+  function stagesView(me, bots, n, timeOf) {
+    const i = stageSel != null ? stageSel : Math.max(0, n - 1);
+    const tabs = `<div class="btns">${E.STAGES.map((_, k) => btn('stage', k, `Próba ${k + 1}`, k === i)).join('')}</div>`;
+    if (i >= n) return tabs + none(`Próba ${i + 1}: czasy o ${hhmm(timeOf(i))}.`);
+    return tabs + telemetry(me, bots, n, i) + `<div class="classes"><div><h3>Klasyfikacja odcinka</h3>${classTable(stageRows(me, bots, i))}</div>
+      <div><h3>Generalna po próbie ${i + 1}</h3>${classTable(E.standings(S.name, me, bots, i + 1))}</div></div>`;
+  }
+
   function race() {
     if (!S.entry) return '';
     const n = revealed(), r = results(), finished = n === 6;
-    const rows = E.STAGES.map((st, i) => i < n
-      ? [i + 1, num(st.km), fmt(r.me[i].time), r.me[i].err ? '+' + r.me[i].err.sec + ' s' : '', `„${comment(r.me[i])}”`]
-      : [i + 1, num(st.km), 'o ' + hhmm(stageAt(i)), '', '']);
     let head;
     if (finished) {
-      const me = E.standings(S.name, r.me, r.bots, 6).find((x) => x.me);
-      head = `<div class="big">Meta. Cały. ${me.place}/30</div><p>Czas ${fmt(me.total)}</p><button class="main" data-act="close">ZAMKNIJ MELDUNEK</button>`;
+      const all = E.standings(S.name, r.me, r.bots, 6), me = all.find((x) => x.me);
+      head = `<div class="big">Meta. Cały. ${me.place}/30</div><p>Twój czas ${fmt(me.total)} · zwycięzca ${esc(all[0].name)} ${fmt(all[0].total)}</p><button class="main" data-act="close">ZAMKNIJ MELDUNEK</button>`;
     } else {
       head = `<p><strong>${n ? 'Po próbie ' + n : 'Start ' + when(planned())}.</strong> Następny czas o ${hhmm(stageAt(n))}. Możesz zamknąć stronę.</p><button data-act="skip">PRZEWIŃ (test)</button>`;
     }
-    let stand = '';
-    if (n) {
-      const all = E.standings(S.name, r.me, r.bots, n);
-      stand = `<details><summary>Stawka po próbie ${n}: jesteś ${all.find((x) => x.me).place}/30</summary><table>${all.map((x) => `<tr class="${x.me ? 'me' : ''}"><td>${x.place}</td><td>${esc(x.name)}</td><td>${fmt(x.total)}</td></tr>`).join('')}</table></details>`;
-    }
-    return panel(`KJS #${S.done + 1} na żywo`, head + table(['PR', 'km', 'Czas', 'Kara', 'Stop'], rows) + stand, true);
+    return panel(`KJS #${S.done + 1} na żywo`, head + stagesView(r.me, r.bots, n, stageAt), true);
+  }
+
+  function history() {
+    if (!S.log.length) return '';
+    const i = resultSel != null && S.log[resultSel] ? resultSel : S.log.length - 1;
+    const l = S.log[i];
+    const pick = `<div class="btns">${S.log.map((_, k) => btn('result', k, `KJS #${k + 1}`, k === i)).join('')}</div>`;
+    return panel('Klasyfikacje', pick + (l.stages ? stagesView(l.stages, E.runBots(seedFor(i), S.seed), 6) : none('Ze starszego zapisu nie ma czasów prób.')), true);
   }
 
   // ---- strony
@@ -127,26 +169,58 @@
   const upcomingPanel = () => panel('Nadchodzące rajdy', `<div class="btns">${btn('mine', 1, 'Twoje', mine)}${btn('mine', 0, 'Wszystkie', !mine)}</div>` + upcoming(5, mine), true, 'RAJDY');
 
   const card = (who, big, lines, buttons) => `<div class="drv"><strong>${who}</strong><div class="clk">${big}</div>${lines.map((l) => `<small>${l}</small>`).join('')}<div class="btns">${buttons}</div></div>`;
+  // Wiadomości wynikają z przebiegu gry, najnowsze na górze.
+  function notes() {
+    const m = [];
+    const add = (tag, from, text) => m.push({ tag, from, text });
+    const last = S.log[S.log.length - 1];
+    if (S.entry) {
+      const n = revealed();
+      if (n === 6) add('SYSTEM', 'Sędzia mety', 'Karta czasów zamknięta. Odbierz meldunek.');
+      else if (n) add('SYSTEM', 'PKC', `Próba ${n} za Tobą. Następny czas o ${hhmm(stageAt(n))}.`);
+      else {
+        add('SYSTEM', 'Organizator', `Przygotuj się do rajdu. KJS #${S.done + 1}, ${when(planned())}.`);
+        add('SMS', 'Kolega', S.done ? 'Sprawdź ciśnienie, zanim ruszysz. I oddaj auto w jednym kawałku.' : 'Auto stoi pod garażem. Klucze w skrzynce. Nie rozbij.');
+      }
+    } else if (!licensed()) {
+      add('SMS', 'Kolega', S.done ? 'Jedziesz dalej? Następny KJS o pełnej.' : 'To co, jedziesz? Najbliższy KJS o pełnej.');
+    }
+    if (last) add('SMS', 'Mama', last.place <= 10 ? 'Tata widział wyniki. Udaje, że go to nie rusza.' : 'Cały jesteś? To dobrze. Zjedz coś.');
+    if (S.done >= 3 && !licensed()) add('SYSTEM', 'Skrzynka z narzędziami', 'Kolega nauczył się opisu trasy.');
+    else if (S.done === 2) add('SYSTEM', 'Skrzynka z narzędziami', 'Prawy fotel wolny dla kolegi. Agresja do 15.');
+    else if (S.done === 1) add('SYSTEM', 'Skrzynka z narzędziami', 'Od teraz ustawiasz ciśnienie w oponach.');
+    if (licensed()) add('FABUŁA', 'Garaż', 'Masz pierwszą licencję. Rajdy wciągnęły Cię na dobre.');
+    add('FABUŁA', 'Dzień 1', '10 000 zł oszczędności, pożyczone auto i jedno marzenie: być rajdowcem.');
+    return m.map((x) => `<div class="note"><small>${x.tag} · ${x.from}</small><p>${esc(x.text)}</p></div>`).join('');
+  }
+
+  function prepList() {
+    const u = E.unlocks(S.done), s = S.entry ? S.entry.setup : S.setup;
+    const item = (ok, text, to) => `<button class="line" data-act="tab" data-val="${to}">${ok ? '✓' : '○'} ${text} ›</button>`;
+    if (licensed() && !S.entry) return item(true, 'Licencja A zdobyta', 'LICENCJE');
+    if (S.entry && revealed() === 6) return item(false, 'Meldunek z mety czeka', 'RAJDY');
+    return [
+      item(!!S.entry, S.entry ? `Zapis: KJS #${S.done + 1}` : 'Zapisz się na rajd', 'RAJDY'),
+      S.entry || S.money >= cost() ? item(true, S.entry ? 'Wpisowe opłacone' : `Kasa na start: ${zl(cost())}`, 'KASA') : item(false, 'Za mało w kasie na start', 'KASA'),
+      item(true, `Opony ${s.tyre === 'summer' ? 'letnie' : 'zimowe'} ${num(S.tyres[s.tyre])}%`, 'ZAŁOGI'),
+      u.pressure ? item(true, `Ciśnienie ${num(s.pressure)} bar`, 'ZAŁOGI') : '',
+      item(true, `Agresja ${s.aggr}`, 'ZAŁOGI')
+    ].join('');
+  }
+
   function drivers() {
-    const defaults = btn('tab', 'ZAŁOGI', 'Ustawienia domyślne');
     let big = '--:--:--', info = licensed() ? 'Licencja A zdobyta' : 'Brak zapisu', act = licensed() ? '' : btn('tab', 'RAJDY', 'Wybierz rajd');
     if (S.entry) {
       const n = revealed();
       big = n === 6 ? 'META' : timer(started() ? stageAt(n) : S.entry.start);
       info = n === 6 ? 'Zamknij meldunek' : started() ? `Do czasu z próby ${n + 1}` : `Do startu KJS #${S.done + 1}`;
-      act = n === 6 ? '' : btn('skip', 1, 'Przewiń (test)');
+      act = btn('tab', 'RAJDY', 'Wejdź w rajd') + (n === 6 ? '' : btn('skip', 1, 'Przewiń (test)'));
     }
-    return `<div class="drivers">${card('TY', big, [info, `Auto od kolegi · ${pilotName() ? 'pilot: ' + (S.setup.pilot === 'none' ? 'brak' : 'kolega') : 'sam'}`], act + defaults)}<div class="drv off">ZABLOKOWANE</div><div class="drv off">ZABLOKOWANE</div></div>`;
+    const me = card('TY', big, [info, `Auto od kolegi · ${pilotName() ? 'pilot: ' + (S.setup.pilot === 'none' ? 'brak' : 'kolega') : 'sam'}`], act + btn('tab', 'ZAŁOGI', 'Ustawienia domyślne'));
+    const box = (title, inner) => `<section><h2>${title}</h2><div class="body scroll">${inner}</div></section>`;
+    return `<div class="drivers">${me}${box('Powiadomienia', notes())}${box('Przygotowanie do startu', prepList())}</div>`;
   }
 
-  function todo() {
-    const t = [];
-    if (S.entry && revealed() === 6) t.push(['PULPIT', 'Meldunek z mety czeka']);
-    if (!S.entry && canEnter()) t.push(['RAJDY', 'Nie jesteś zapisany na żaden rajd']);
-    if (!licensed() && !S.entry && S.money < cost()) t.push(['KASA', 'Za mało w kasie na start']);
-    if (S.done && !licensed()) t.push(['ZAŁOGI', 'Sprawdź ustawienia domyślne']);
-    return t.length ? t.map(([k, v]) => `<button class="line" data-act="tab" data-val="${k}">${v} ›</button>`).join('') : none(S.entry ? 'Zapisany. Sam zapis wystarczy.' : 'Nic pilnego.');
-  }
   const lastResult = () => {
     const l = S.log[S.log.length - 1];
     if (!l) return none('Jeszcze nic nie przejechałeś.');
@@ -172,15 +246,26 @@
   const carInfo = () => kv([['Auto', 'od kolegi'], ['Przebieg', Math.round(182430 + S.km).toLocaleString('pl-PL') + ' km'], ['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%'], ['Koszt startu', zl(cost())]]);
   const moneyInfo = () => kv([['Kasa', `<strong>${zl(S.money)}</strong>`], ['Koszt startu', zl(cost())], ['Starty w kasie', Math.floor(S.money / cost())], ['Starty do licencji', licensed() ? 0 : Math.ceil((LICENCE_KM - S.km) / RALLY_KM)]]);
 
+  function licences() {
+    const pct = Math.min(100, S.km / LICENCE_KM * 100);
+    const km = S.log.map((l, i) => [`KJS #${i + 1}`, num(RALLY_KM) + ' km', num(Math.min(LICENCE_KM, (i + 1) * RALLY_KM)) + ' km']);
+    return row(panel('Licencja A', `<div class="big">${num(S.km)} / ${LICENCE_KM} km</div><span class="bar"><span style="width:${pct}%"></span></span>` +
+        kv([['Status', licensed() ? 'zdobyta' : 'w trakcie'], ['Brakuje', num(Math.max(0, LICENCE_KM - S.km)) + ' km'], ['Startów do końca', licensed() ? 0 : Math.ceil((LICENCE_KM - S.km) / RALLY_KM)], ['Co liczy się do licencji', '100% przejechanych km']])),
+      panel('Gdzie można startować', table(['Licencja', 'Rajdy'], [['brak', 'KJS'], ['A', 'KJS, SKJS, oficjalny cykl A']]) + locked(2)),
+      panel('Nagroda za licencję A', licensed() ? none('Garaż, kredyt i giełda: w przygotowaniu.') : locked(2))) +
+      panel('Twoje kilometry', km.length ? table(['Start', 'Dystans', 'Razem'], km) : none('Pierwsze kilometry przed Tobą.'), true);
+  }
+
   const PAGES = {
-    PULPIT: () => drivers() + race() + (S.entry && !started() ? prep('Przed startem (możesz nic nie zmieniać)') : '') + upcomingPanel() + `<div class="grid">${
-      panel('Do zrobienia', todo())}${panel('Stan zespołu', stateInfo(), false, 'ZAŁOGI')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
+    PULPIT: () => drivers() + (S.entry && !started() ? prep('Strategia na start (możesz nic nie zmieniać)') : '') + upcomingPanel() + `<div class="grid">${
+      panel('Stan zespołu', stateInfo(), false, 'ZAŁOGI')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
     RAJDY: () => race() + row(panel('Wszystkie rajdy', upcoming(24, false)), panel('Itinerer KJS', table(['PR', 'km', 'Typ'], E.STAGES.map((s, i) => [i + 1, num(s.km), s.typ])))),
     'ZAŁOGI': () => row(panel('Kierowca', driverInfo()), panel('Pilot', pilotInfo()), panel('Cechy, SKILL, energia', locked(3))) + (licensed() ? '' : prep('Ustawienia domyślne')),
     SERWIS: () => row(panel('Auto', carInfo()), panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])), panel('Naprawy i podzespoły', locked(3))),
     'GIEŁDA': () => row(panel('Auta', locked(3)), panel('Piloci i mechanicy', locked(3))),
     KASA: () => row(panel('Finanse', moneyInfo()), panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).map((x) => x.r))), panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)]).concat(S.damages ? [['po uszkodzeniach', zl(S.damages * E.DEFAULTS.damageExtra)]] : [], [['razem', zl(cost())]]))), panel('Kredyt i sponsorzy', locked(3))),
-    'TABLICA WYNIKÓW': () => panel('Twoje starty', S.log.length ? table(['Rajd', 'Miejsce', 'Czas', 'Kary', 'Agresja', 'Bar'], [...S.log].reverse().map((l) => [`KJS #${S.log.indexOf(l) + 1}`, l.place + '/30', fmt(l.total), l.stages ? l.stages.reduce((a, p) => a + (p.err ? p.err.sec : 0), 0) + ' s' : '—', l.aggr, num(l.pressure)])) : none('Jeszcze nic nie przejechałeś.'), true) + panel('Inne ligi', locked(2), true),
+    LICENCJE: () => licences(),
+    'TABLICA WYNIKÓW': () => history() + panel('Twoje starty', S.log.length ? table(['Rajd', 'Miejsce', 'Czas', 'Kary', 'Agresja', 'Bar'], [...S.log].reverse().map((l) => [`KJS #${S.log.indexOf(l) + 1}`, l.place + '/30', fmt(l.total), l.stages ? l.stages.reduce((a, p) => a + (p.err ? p.err.sec : 0), 0) + ' s' : '—', l.aggr, num(l.pressure)])) : none('Jeszcze nic nie przejechałeś.'), true) + panel('Inne ligi', locked(2), true),
     RYWALE: () => rivals()
   };
 
@@ -214,9 +299,9 @@
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
       ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
       <button data-act="reset">Od nowa</button></nav>
-      <div class="page"><header>${stat('KASA', zl(S.money))}${stat('REPUTACJA', licensed() ? '0' : 'ZABLOKOWANE')}${stat('KM OGÓŁEM', num(S.km))}
-      ${stat(licensed() ? 'LICENCJA A' : 'DO LICENCJI', `${num(S.km)} / ${LICENCE_KM} km`, `<span class="bar"><span style="width:${pct}%"></span></span>`)}
-      <div class="watch"><div class="clk" id="clock">${clockNow()}</div><small>${dayName(Date.now())}</small></div></header>
+      <div class="page"><header>${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}
+      ${stat(licensed() ? 'LICENCJA A' : 'DO LICENCJI A', `${num(S.km)} / ${LICENCE_KM} km`, `<span class="bar"><span style="width:${pct}%"></span></span>`)}
+      <div class="now"><small>${dayName(Date.now())}</small><strong class="clk" id="clock">${clockNow()}</strong></div></header>
       <main>${PAGES[tab]()}</main></div></div>`;
   }
 
@@ -233,7 +318,7 @@
   function finishRally() {
     const r = results(), set = S.entry.setup;
     const me = E.standings(S.name, r.me, r.bots, 6).find((x) => x.me);
-    S.log.push({ at: S.entry.at || S.entry.start, place: me.place, total: me.total, aggr: set.aggr, pressure: set.pressure, stages: r.me.map((p) => ({ time: p.time, err: p.err })) });
+    S.log.push({ at: S.entry.at || S.entry.start, place: me.place, total: me.total, aggr: set.aggr, pressure: set.pressure, stages: r.me.map((p) => ({ time: p.time, err: p.err, tyreState: p.tyreState })) });
     S.tyres[set.tyre] = r.me[5].tyreState;
     S.damages += r.me.filter((p) => p.err && p.err.type === 'uszkodzenie').length;
     S.km += RALLY_KM;
@@ -248,6 +333,9 @@
     const { act, val } = b.dataset;
     if (act === 'tab') { tab = val; window.scrollTo(0, 0); }
     if (act === 'mine') mine = val === '1';
+    if (act === 'stage') stageSel = Number(val);
+    if (act === 'result') { resultSel = Number(val); stageSel = null; }
+    if (act === 'skip' || act === 'close' || act === 'enter' || act === 'tab') stageSel = null;
     if (['tyre', 'aggr', 'press', 'pilot'].includes(act) && !started()) {
       const set = S.entry ? S.entry.setup : S.setup;
       if (act === 'tyre') set.tyre = val;
