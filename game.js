@@ -6,7 +6,7 @@
   const LICENCE_KM = 60;
   const RALLY_KM = E.STAGES.reduce((a, s) => a + s.km, 0);
   const ITEMS = [['wpisowe', 300], ['wynajem auta', 400], ['paliwo', 100], ['opony', 100], ['dojazd', 100]];
-  const TABS = ['PULPIT', 'ZAŁOGI', 'RAJDY', 'LICENCJE', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
+  const TABS = ['PULPIT', 'ZESPÓŁ', 'RAJDY', 'LICENCJE', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
   const app = document.getElementById('app');
 
   let S = load();
@@ -90,7 +90,8 @@
   const gap = (sec) => '+' + (sec < 59.95 ? num(sec) : fmt(sec));
   // Lider z pełnym czasem, reszta ze stratą.
   const classTable = (rows) => table(['M', 'Kierowca', 'Czas / strata'], []).replace('</table>', rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${i ? gap(x.total - rows[0].total) : fmt(x.total)}</td></tr>`).join('') + '</table>');
-  const stageRows = (me, bots, i) => bots.map((b) => ({ name: b.name, total: b.times[i], me: false })).concat({ name: S.name, total: me[i].time, me: true }).sort((a, b) => a.total - b.total);
+  const stageRows = (me, bots, i) => bots.map((b) => ({ name: b.name, total: b.times[i], me: false })).concat(me ? [{ name: S.name, total: me[i].time, me: true }] : []).sort((a, b) => a.total - b.total);
+  const general = (me, bots, n) => me ? E.standings(S.name, me, bots, n) : bots.map((b) => ({ name: b.name, total: b.times.slice(0, n).reduce((a, t) => a + t, 0) })).sort((a, b) => a.total - b.total);
 
   function chart(title, values, label, max) {
     const W = 320, H = 130, step = W / 6;
@@ -124,8 +125,8 @@
     const i = stageSel != null ? stageSel : Math.max(0, n - 1);
     const tabs = `<div class="btns">${E.STAGES.map((_, k) => btn('stage', k, `Próba ${k + 1}`, k === i)).join('')}</div>`;
     if (i >= n) return tabs + none(`Próba ${i + 1}: czasy o ${hhmm(timeOf(i))}.`);
-    return tabs + telemetry(me, bots, n, i) + `<div class="classes"><div><h3>Klasyfikacja odcinka</h3>${classTable(stageRows(me, bots, i))}</div>
-      <div><h3>Generalna po próbie ${i + 1}</h3>${classTable(E.standings(S.name, me, bots, i + 1))}</div></div>`;
+    return tabs + (me ? telemetry(me, bots, n, i) : '') + `<div class="classes"><div><h3>Klasyfikacja odcinka</h3>${classTable(stageRows(me, bots, i))}</div>
+      <div><h3>Generalna po próbie ${i + 1}</h3>${classTable(general(me, bots, i + 1))}</div></div>`;
   }
 
   function race() {
@@ -203,9 +204,9 @@
     return [
       item(!!S.entry, S.entry ? `Zapis: KJS #${S.done + 1}` : 'Zapisz się na rajd', 'RAJDY'),
       S.entry || S.money >= cost() ? item(true, S.entry ? 'Wpisowe opłacone' : `Kasa na start: ${zl(cost())}`, 'KASA') : item(false, 'Za mało w kasie na start', 'KASA'),
-      item(true, `Opony ${s.tyre === 'summer' ? 'letnie' : 'zimowe'} ${num(S.tyres[s.tyre])}%`, 'ZAŁOGI'),
-      u.pressure ? item(true, `Ciśnienie ${num(s.pressure)} bar`, 'ZAŁOGI') : '',
-      item(true, `Agresja ${s.aggr}`, 'ZAŁOGI')
+      item(true, `Opony ${s.tyre === 'summer' ? 'letnie' : 'zimowe'} ${num(S.tyres[s.tyre])}%`, 'ZESPÓŁ'),
+      u.pressure ? item(true, `Ciśnienie ${num(s.pressure)} bar`, 'ZESPÓŁ') : '',
+      item(true, `Agresja ${s.aggr}`, 'ZESPÓŁ')
     ].join('');
   }
 
@@ -217,7 +218,7 @@
       info = n === 6 ? 'Zamknij meldunek' : started() ? `Do czasu z próby ${n + 1}` : `Do startu KJS #${S.done + 1}`;
       act = btn('rally', planned(), 'Wejdź w rajd') + (n === 6 ? '' : btn('skip', 1, 'Przewiń (test)'));
     }
-    const me = card('TY', big, [info, `Auto od kolegi · ${pilotName() ? 'pilot: ' + (S.setup.pilot === 'none' ? 'brak' : 'kolega') : 'sam'}`], act + btn('tab', 'ZAŁOGI', 'Ustawienia domyślne'));
+    const me = card('TY', big, [info, `Auto od kolegi · ${pilotName() ? 'pilot: ' + (S.setup.pilot === 'none' ? 'brak' : 'kolega') : 'sam'}`], act + btn('tab', 'ZESPÓŁ', 'Ustawienia domyślne'));
     const box = (title, inner) => `<section><h2>${title}</h2><div class="body scroll">${inner}</div></section>`;
     return `<div class="drivers">${me}${box('Powiadomienia', notes())}${box('Przygotowanie do startu', prepList())}</div>`;
   }
@@ -257,12 +258,31 @@
       panel('Twoje kilometry', km.length ? table(['Start', 'Dystans', 'Razem'], km) : none('Pierwsze kilometry przed Tobą.'), true);
   }
 
+  // Archiwum: ostatnie KJS co godzinę oraz Twoje starty. Stawka z godziny bez Ciebie wynika z jej terminu.
+  const hourBots = (t) => E.runBots((S.seed ^ Math.floor(t / 3600e3)) >>> 0, S.seed);
+  function archive() {
+    const own = S.log.map((l, i) => ({ at: l.at || 0, id: 'p' + i, label: l.at ? `KJS · ${when(l.at)}` : `KJS #${i + 1}`, l }));
+    const d = new Date(); d.setMinutes(0, 0, 0);
+    const past = [];
+    for (let k = 0; k < 48; k++) {
+      const t = d.getTime() - k * 3600e3;
+      if (t > Date.now() || (S.entry && planned() === t) || own.some((o) => o.at === t)) continue;
+      past.push({ at: t, id: 'a' + t, label: `KJS · ${when(t)}` });
+    }
+    const rows = own.concat(past).sort((a, b) => b.at - a.at).map((r) => {
+      const win = general(null, r.l ? E.runBots(seedFor(Number(r.id.slice(1))), S.seed) : hourBots(r.at), 6)[0];
+      const mineBest = r.l && r.l.total < win.total;
+      return [rallyLink(r.id, r.label), esc(mineBest ? S.name : win.name), fmt(mineBest ? r.l.total : win.total), r.l ? `<strong>${r.l.place}/30</strong>` : '—'];
+    });
+    return panel('Rajdy archiwalne', table(['Rajd', 'Zwycięzca', 'Czas', 'Twoje miejsce'], rows), true);
+  }
+
   // Lewa kolumna zostaje, prawa pokazuje listę albo szczegóły klikniętego rajdu.
   function rallyMenu() {
     const item = (id, label) => `<button class="line" data-act="rally" data-val="${id}" aria-pressed="${rallySel === String(id)}">${label} ›</button>`;
     const own = (S.entry ? item(planned(), `KJS #${S.done + 1} · ${hhmm(planned())} · zgłoszony`) : '') +
       S.log.map((l, i) => item('p' + i, `KJS #${i + 1} · ${l.place}/30`)).reverse().join('');
-    return `<div class="col">${panel('Rajdy', `<button class="line" data-act="rally" data-val="" aria-pressed="${rallySel == null}">Wszystkie dostępne ›</button>${own || none('Nie masz jeszcze swoich rajdów.')}`)}
+    return `<div class="col">${panel('Rajdy', `<button class="line" data-act="rally" data-val="" aria-pressed="${rallySel == null}">Wszystkie dostępne ›</button><button class="line" data-act="rally" data-val="arch" aria-pressed="${rallySel === 'arch'}">Archiwum ›</button>${own || none('Nie masz jeszcze swoich rajdów.')}`)}
       ${panel('Kierowca', `<div class="btns">${btn('driver', 0, esc(S.name), true)}</div>${locked(2)}`)}</div>`;
   }
 
@@ -275,6 +295,10 @@
       return back + panel(`KJS #${i + 1}: wyniki`, `<div class="big">${l.place}/30</div><p>Twój czas ${fmt(l.total)}</p>` +
         (l.stages ? stagesView(l.stages, E.runBots(seedFor(i), S.seed), 6) : none('Ze starszego zapisu nie ma czasów prób.')), true) + route;
     }
+    if (rallySel[0] === 'a') {
+      const t = Number(rallySel.slice(1));
+      return '<button data-act="rally" data-val="arch">‹ Archiwum</button>' + panel(`KJS · ${when(t)}: wyniki`, stagesView(null, hourBots(t), 6), true) + route;
+    }
     const t = Number(rallySel);
     if (S.entry && t === planned()) return back + race() + (started() ? '' : prep('Strategia na start (możesz nic nie zmieniać)')) + route;
     let action = '<button class="main" data-act="enter" data-val="' + t + '">ZAPISZ: ' + esc(S.name) + '</button>';
@@ -286,13 +310,26 @@
       `<div class="btns">${action}</div>`, true) + panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)])), true) + route;
   }
 
-  const rallyPage = () => `<div class="split">${rallyMenu()}<div class="col">${rallySel == null ? panel('Wszystkie dostępne rajdy', upcoming(24, false), true) : rallyDetails()}</div></div>`;
+  const rallyPage = () => `<div class="split">${rallyMenu()}<div class="col">${rallySel == null ? panel('Wszystkie dostępne rajdy', upcoming(24, false), true) : rallySel === 'arch' ? archive() : rallyDetails()}</div></div>`;
+
+  function sheet() {
+    const cols = ['Imię i nazwisko', 'Licencja', 'Reputacja', 'Starty', 'Km', 'Najlepsze', 'SKILL'];
+    let n = 1; // wiersz 1 to nagłówek
+    const line = (cells) => `<tr><th>${++n}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+    const closed = (k) => Array.from({ length: k }, () => `<tr class="off"><th>${++n}</th><td colspan="${cols.length}">ZABLOKOWANE</td></tr>`).join('');
+    const group = (name) => `<tr class="group"><th>${++n}</th><td colspan="${cols.length}">${name}</td></tr>`;
+    const body = group('Kierowcy') + line([esc(S.name), licensed() ? 'A' : '—', 0, S.done, num(S.km), best(), 'ZABLOKOWANE']) + closed(2) +
+      group('Piloci') + (pilotName() ? line(['Kolega', '—', 0, S.done - 2, num((S.done - 2) * RALLY_KM), '—', 'ZABLOKOWANE']) + closed(2) : closed(3)) +
+      group('Mechanicy') + closed(3) + group('Inżynierowie') + closed(2);
+    const letters = cols.map((_, i) => `<th>${String.fromCharCode(65 + i)}</th>`).join('');
+    return panel('Zespół: ' + esc(S.team), `<table class="sheet"><tr class="letters"><th></th>${letters}</tr><tr class="head"><th>1</th>${cols.map((c) => `<td>${c}</td>`).join('')}</tr>${body}</table>`, true);
+  }
 
   const PAGES = {
     PULPIT: () => drivers() + (S.entry && !started() ? prep('Strategia na start (możesz nic nie zmieniać)') : '') + upcomingPanel() + `<div class="grid">${
-      panel('Stan zespołu', stateInfo(), false, 'ZAŁOGI')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
+      panel('Stan zespołu', stateInfo(), false, 'ZESPÓŁ')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
     RAJDY: () => rallyPage(),
-    'ZAŁOGI': () => row(panel('Kierowca', driverInfo()), panel('Pilot', pilotInfo()), panel('Cechy, SKILL, energia', locked(3))) + (licensed() ? '' : prep('Ustawienia domyślne')),
+    'ZESPÓŁ': () => sheet() + (licensed() ? '' : prep('Ustawienia domyślne')),
     SERWIS: () => row(panel('Auto', carInfo()), panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])), panel('Naprawy i podzespoły', locked(3))),
     'GIEŁDA': () => row(panel('Auta', locked(3)), panel('Piloci i mechanicy', locked(3))),
     KASA: () => row(panel('Finanse', moneyInfo()), panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).map((x) => x.r))), panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)]).concat(S.damages ? [['po uszkodzeniach', zl(S.damages * E.DEFAULTS.damageExtra)]] : [], [['razem', zl(cost())]]))), panel('Kredyt i sponsorzy', locked(3))),

@@ -73,3 +73,9 @@ label{display:block;margin:0 0 10px;font-weight:700}
 button.line[aria-pressed=true]{padding-left:8px}
 button.link{border:0;background:transparent;color:inherit;padding:0;min-height:32px;text-align:left}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
+.sheet{border-collapse:collapse;font-size:14px;min-width:640px}
+.sheet th,.sheet td{border:1px solid #c9c7be;padding:4px 8px;white-space:nowrap}
+.sheet th{width:34px;background:#e9e7e0;text-align:center;color:#55534d}
+.sheet .head td{background:#f3f2ed;font-weight:700}
+.sheet .group td{background:#111;color:#fff;font-weight:800;text-transform:uppercase}
+.sheet .off td{color:#8a887f;letter-spacing:1px}
