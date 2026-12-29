@@ -75,7 +75,7 @@
   function load() {
     try { return migrate(JSON.parse((localStorage.getItem(KEY) || 'null').replace(/Super KJS/g, 'SKJS'))); } catch (e) { return null; }
   }
-  const newDriver = (name, age, city) => ({ name, age, city, km: 0, done: 0, setup: { tyre: 'summer', pressure: 2.2, aggr: 7, pilot: 'none' } });
+  const newDriver = (name, age, city) => ({ name, age, city, km: 0, done: 0, lic: 0, setup: { tyre: 'summer', pressure: 2.2, aggr: 7, pilot: 'none' } });
   // Trzy auta na start: każde od innego kolegi. 'rent' to także auto ze starych zapisów.
   const RENTALS = [
     { id: 'rentk1', name: 'Fiat Seicento', klasa: 'K1', rok: 2003, odo: 138200, factor: 0.01, rent: 300, tyres: { summer: 80, winter: 90 }, lender: 'Michał Dudek', pitch: 'Tani i prosty. Najsłabszy silnik z trójki, ale opony prawie nowe.' },
@@ -95,7 +95,7 @@
     }
     if (!s || s.v === 2) return s;
     const team = s.team || 'Garaż nr 4';
-    const d = Object.assign(newDriver(s.name, s.age, s.city), { km: s.km, done: s.done, setup: s.setup });
+    const d = Object.assign(newDriver(s.name, s.age, s.city), { km: s.km, done: s.done, setup: s.setup, lic: null });
     const car = rented('rent', Math.round(182430 + s.km), s.tyres);
     car.damages = s.damages || 0;
     const names = NAMES.KJS[s.city] || NAMES.KJS['Kraków'];
@@ -110,28 +110,71 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* zapis niedostępny */ }
   }
   S = load();
+  if (S) S.drivers.forEach((d) => { if (d.lic == null) d.lic = d.km >= LICENCE_KM ? 1 : 0; });
   const pay = (what, sum, items) => { S.money += sum; S.ledger.push(items ? { what, sum, items } : { what, sum }); };
 
   // ---- stan zespołu
   const drv = (i) => S.drivers[i];
-  const licensed = (i) => drv(i).km >= LICENCE_KM;
-  // Licencje: 1 = A, 2 = B, 3 = kontynentalna, 4 = światowa. Wymagania robocze.
+  const licensed = (i) => licenceLevel(i) >= 1;
+  // Licencje: 1 = A, 2 = B, 3 = kontynentalna, 4 = światowa. Kwoty i progi robocze.
+  // Na każdą trzeba: wyników na trasie, ważnych badań i opłaty; na pierwszą także egzaminu.
   const LIC_NAMES = ['brak', 'A', 'B', 'Kontynentalna', 'Światowa'];
   const LIC_NEED = { B: 2, kontynentalnej: 3, 'światowej': 4 };
-  const UPGRADES = [
-    { km: 500, type: 'A', starts: 5, top: 10, what: 'rajdów okręgowych', best: 'miejsce w top 10 w okręgowym' },
-    { km: 2500, type: 'B', starts: 8, top: 3, what: 'rajdów krajowych', best: 'podium w krajowym' },
-    { km: 8000, type: 'C', starts: 10, top: 1, what: 'rajdów kontynentalnych', best: 'wygrana w kontynentalnym' }
+  const LICENCES = [
+    { km: LICENCE_KM, papers: [['med', 'Badania lekarskie', 300], ['exam', 'Kurs i egzamin', 700]] },
+    { km: 500, type: 'A', starts: 5, top: 10, clean: 3, what: 'met w okręgowych', best: 'miejsce w top 10 w okręgowym', papers: [['med', 'Badania lekarskie', 500], ['fee', 'Opłata licencyjna', 3000]] },
+    { km: 2500, type: 'B', starts: 8, top: 3, clean: 4, what: 'met w krajowych', best: 'podium w krajowym', papers: [['med', 'Badania rozszerzone', 1000], ['fee', 'Opłata licencyjna', 25000]] },
+    { km: 8000, type: 'C', starts: 10, top: 1, clean: 5, what: 'met w kontynentalnych', best: 'wygrana w kontynentalnym', papers: [['med', 'Badania rozszerzone', 2000], ['fee', 'Opłata licencyjna', 150000]] }
   ];
-  function progress(i, u) {
+  const licenceLevel = (i) => drv(i).lic || 0;
+  const paid = (i, level, key) => !!(drv(i).papers || {})[level + key];
+  // Lista warunków licencji o numerze `level`: [nazwa, dopisek, spełnione].
+  function driving(i, level) {
+    const u = LICENCES[level - 1];
+    const out = [[`${u.km} km`, `masz ${num(drv(i).km)}`, drv(i).km >= u.km]];
+    if (!u.type) return out;
     const runs = S.log.filter((l) => l.driver === i && l.type === u.type);
-    return [[`${u.km} km`, `masz ${num(drv(i).km)}`, drv(i).km >= u.km], [`${u.starts} ${u.what}`, `masz ${runs.length}`, runs.length >= u.starts], [u.best, '', runs.some((l) => l.place <= u.top)]];
+    const clean = runs.filter((l) => l.stages && !l.stages.some((p) => p.err)).length;
+    return out.concat([[`${u.starts} ${u.what}`, `masz ${runs.length}`, runs.length >= u.starts], [`w tym ${u.clean} bez błędów`, `masz ${clean}`, clean >= u.clean], [u.best, '', runs.some((l) => l.place <= u.top)]]);
   }
-  function licenceLevel(i) {
-    if (!licensed(i)) return 0;
-    let n = 1;
-    while (n - 1 < UPGRADES.length && progress(i, UPGRADES[n - 1]).every((x) => x[2])) n++;
-    return n;
+  const progress = (i, level) => driving(i, level).concat(LICENCES[level - 1].papers.map(([key, name]) => [name.toLowerCase(), '', paid(i, level, key)]));
+  const canCollect = (i) => licenceLevel(i) < 4 && progress(i, licenceLevel(i) + 1).every((x) => x[2]);
+
+  // Egzamin na pierwszą licencję: odpowiedzi są w Bazie wiedzy. Pierwsza odpowiedź w liście jest dobra.
+  const QUESTIONS = [
+    ['Co to jest PKC?', ['Punkt kontroli czasu', 'Punkt kontroli ciśnienia', 'Parking dla kibiców']],
+    ['Kiedy wjeżdża się na PKC?', ['O wyznaczonej minucie', 'Jak najszybciej', 'Kiedy załoga jest gotowa']],
+    ['Co to jest parc fermé?', ['Parking, na którym nie wolno dotykać auta', 'Strefa dla mechaników', 'Meta lotna odcinka']],
+    ['Co grozi za strącony pachołek w KJS?', ['Kara czasowa', 'Dyskwalifikacja', 'Nic']],
+    ['Co to jest taryfa?', ['Czas przyznany z karą', 'Cennik wpisowego', 'Kolejność startu']],
+    ['Co pokazuje harmonogram rajdu?', ['Plan prób i odcinków z godzinami', 'Listę cen opon', 'Ranking kierowców']],
+    ['Co to jest OS?', ['Odcinek specjalny na czas', 'Obóz serwisowy', 'Ocena sędziego']]
+  ];
+  // Pięć pytań i kolejność odpowiedzi zależą od podejścia, więc poprawka to nowy zestaw.
+  function examSet(i) {
+    const r = E.rng((S.seed + i * 131 + (drv(i).tries || 0) * 977) >>> 0);
+    const mix = (list) => list.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    return mix(QUESTIONS).slice(0, 5).map(([q, answers]) => ({ q, good: answers[0], answers: mix(answers) }));
+  }
+  function examPanel(i) {
+    const x = S.exam;
+    if (!x || x.driver !== i) return '';
+    const set = examSet(i);
+    return panel(`Egzamin · ${kierowca(i)}`, set.map((q, n) => `<h3 class="sub">${n + 1}. ${q.q}</h3><div class="btns">${q.answers.map((a, k) => btn('answer', `${n}|${k}`, a, x.picks[n] === k)).join('')}</div>`).join('') +
+      `<p><small>Zdane od 4 poprawnych na 5.</small></p><div class="btns"><button class="main" data-act="handin" data-val="${i}"${Object.keys(x.picks).length < 5 ? ' disabled' : ''}>ODDAJĘ TEST</button></div>`, true);
+  }
+  // Droga do następnej licencji: trasa, formalności, odbiór.
+  function road(i) {
+    const n = licenceLevel(i);
+    const head = `<p>Licencja: <strong>${LIC_NAMES[n]}</strong></p>`;
+    if (n === 4) return head;
+    const level = n + 1, u = LICENCES[n];
+    const rows = driving(i, level).map(([a, b, ok]) => [a, b, ok ? '<span class="yes">zaliczone</span>' : 'w drodze'])
+      .concat(u.papers.map(([key, name, price]) => [name, zl(price), paid(i, level, key) ? '<span class="yes">zaliczone</span>'
+        : btn('paper', `${i}|${key}`, key === 'exam' ? (drv(i).tries ? 'Poprawka' : 'Zdaję') : 'Opłać', false, n > 0 && S.money < price)]));
+    const last = S.examResult && S.examResult.driver === i ? `<p>Ostatni test: ${S.examResult.score}/5. Trzeba 4.</p>` : '';
+    return head + `<h3 class="sub">Droga do licencji ${LIC_NAMES[level]}</h3>${table(['Warunek', '', 'Stan'], rows)}${last}` +
+      (canCollect(i) ? `<div class="btns"><button class="main" data-act="collect" data-val="${i}">ODBIERZ LICENCJĘ ${LIC_NAMES[level].toUpperCase()}</button></div>` : '');
   }
   // Homologacja: w jakich rajdach auto może wystartować. Wynajęte tylko w KJS.
   const eventsOf = (car) => !car.own ? ['KJS'] : (MARKET.find((m) => m.key === car.id) || { events: ['KJS', 'SKJS', 'A'] }).events;
@@ -312,14 +355,22 @@
   function analysis(match) {
     const rows = stageData(match);
     if (!rows.length) return panel('Analiza przejazdów · widzisz ją tylko Ty', none('Dane pojawią się po pierwszym zamkniętym meldunku.'), true);
-    const all = `<div class="wide-table scroll">${table(['Kiedy', 'Rajd', 'Odcinek', 'Kierowca', 'Auto', 'Trasa', 'Nawierzchnia', 'Pogoda', 'Nast.', 'Opony', 'Ciśn.', 'Pilot', 'Czas', 'Strata', 'Msc', 'Błąd'],
-      rows.slice(0, 200).map((x) => [x.at ? when(x.at) : '—', link('rally', 'p' + x.l.k, esc(x.l.name)), `${unit(x.l.type)} ${x.n + 1}`, esc(drv(x.l.driver).name), vehLink('own:' + x.l.car), x.t.route, x.t.surface, x.t.weather, attName(x.aggr),
-        `${tyreLabel(x.l.tyre)} ${num(x.p.tyreState)}%`, x.l.pressure ? num(x.l.pressure) : '—', crewLabel(x.l.crewPilot), `<span class="t">${fmt(x.p.time)}</span>`, `<span class="t">${x.lost ? gap(x.lost) : '—'}</span>`, x.place + '/30',
-        x.p.err ? `${ERR_NAMES[x.p.err.type]} +${x.p.err.sec} s` : '—']))}</div>`;
+    // Rajd to jeden wiersz; próby albo odcinki specjalne dopiero po rozwinięciu.
+    const rallies = new Map();
+    rows.forEach((x) => { if (!rallies.has(x.l.k)) rallies.set(x.l.k, []); rallies.get(x.l.k).push(x); });
+    const cells = (list) => list.map((c) => `<span>${c}</span>`).join('');
+    const stageList = (list) => `<div class="wide-table">${table([unit(list[0].l.type) === 'OS' ? 'OS' : 'Próba', 'Trasa', 'Nawierzchnia', 'Pogoda', 'Nast.', 'Opony', 'Czas', 'Strata', 'Msc', 'Błąd'],
+      list.slice().sort((a, b) => a.n - b.n).map((x) => [x.n + 1, x.t.route, x.t.surface, x.t.weather, attName(x.aggr), `${tyreLabel(x.l.tyre)} ${num(x.p.tyreState)}%`,
+        `<span class="t">${fmt(x.p.time)}</span>`, `<span class="t">${x.lost ? gap(x.lost) : '—'}</span>`, x.place + '/30', x.p.err ? `${ERR_NAMES[x.p.err.type]} +${x.p.err.sec} s` : '—']))}</div>`;
+    const all = `<div class="runs"><div class="run-head">${cells(['Kiedy', 'Rajd', 'Kierowca', 'Auto', 'Miejsce', 'Czas', 'Błędy'])}</div>${Array.from(rallies.values()).slice(0, 100).map((list) => {
+      const l = list[0].l, key = 'run-' + l.k, errors = list.filter((x) => x.p.err).length;
+      return `<details class="run" data-k="${key}"${opened.has(key) ? ' open' : ''}><summary>${cells([list[0].at ? when(list[0].at) : '—', `<strong>${esc(l.name)}</strong> <small>${TYPES[l.type].label}</small>`, esc(drv(l.driver).name), esc(carName(l.car)), l.place + '/30', `<span class="t">${fmt(l.total)}</span>`, errors || '—'])}</summary>
+        <p>${link('rally', 'p' + l.k, 'Wyniki rajdu')} · ciśnienie ${l.pressure ? num(l.pressure) + ' bar' : '—'} · ${crewLabel(l.crewPilot)}</p>${stageList(list)}</details>`;
+    }).join('')}</div>`;
     return panel('Analiza przejazdów · widzisz ją tylko Ty', `<h3 class="sub">Według nastawienia</h3>${summary('Nastawienie', rows, (x) => x.aggr, attName)}
       <h3 class="sub">Według nawierzchni</h3>${summary('Nawierzchnia', rows, (x) => x.t.surface)}
       <h3 class="sub">Według opon</h3>${summary('Opony', rows, (x) => tyreLabel(x.l.tyre))}
-      <h3 class="sub">Wszystkie przejazdy${rows.length > 200 ? ' (200 najnowszych)' : ''}</h3>${all}`, true);
+      <h3 class="sub">Rajdy${rallies.size > 100 ? ' (100 najnowszych)' : ''}</h3>${all}`, true);
   }
 
   // ---- odprawy
@@ -330,7 +381,7 @@
     ['Nastawienie', 'Pięć stopni, od wolno do flat out: Zachowawczo, Spokojnie, Równo, Atak, Flat out. Od licencji B skala ma 10 stopni. Im bliżej flat out, tym większa stawka i większe ryzyko. Ile dokładnie, sprawdzisz tylko na trasie. Ustawisz je przed rajdem na każdą próbę i możesz zmieniać przed każdą nieprzejechaną.'],
     ['Opony i warunki', 'Wybierasz letnie albo zimowe; zużywają się z każdym kilometrem. Które i kiedy się opłaca, pokażą Twoje dane.'],
     ['W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'],
-    ['Cel', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, i zdobądź licencję A. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`]
+    ['Cel', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, zalicz badania i egzamin, a dostaniesz licencję A. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`]
   ];
   const LICENCE_NEWS = [
     ['SKJS', '8 prób po 2,5 km, co godzinę. Potrzebne własne auto.'],
@@ -854,11 +905,10 @@
   }
   // Cel kierowcy i to, czego do niego brakuje.
   function goal(i) {
-    const d = drv(i), n = licenceLevel(i);
-    if (!n) return `<div class="goal"><b>Cel: zdobycie licencji A</b><small>Wymagania: przejechane ${LICENCE_KM} km (masz ${num(d.km)} km)</small>${bar(d.km / LICENCE_KM * 100)}</div>`;
+    const n = licenceLevel(i);
     if (n === 4) return '<div class="goal"><b>Cel: tytuł mistrza świata</b></div>';
-    const list = progress(i, UPGRADES[n - 1]);
-    return `<div class="goal"><b>Cel: licencja ${n === 1 ? 'B' : LIC_NAMES[n + 1].toLowerCase()}</b><small>Wymagania: ${list.map(([a, b, ok]) => `${ok ? '✓ ' : ''}${a}${b && !ok ? ` (${b})` : ''}`).join(' · ')}</small>${bar(list.filter((x) => x[2]).length / list.length * 100)}</div>`;
+    const list = progress(i, n + 1);
+    return `<div class="goal"><b>Cel: ${n ? '' : 'zdobycie '}licencj${n ? 'a' : 'i'} ${LIC_NAMES[n + 1]}</b><small>Wymagania: ${list.map(([a, b, ok]) => `${ok ? '✓ ' : ''}${a}${b && !ok ? ` (${b})` : ''}`).join(' · ')}</small>${bar(list.filter((x) => x[2]).length / list.length * 100)}</div>`;
   }
   function driverCards() {
     return S.drivers.map((d, i) => {
@@ -872,7 +922,7 @@
         info = finished(e) ? 'Odbierz podsumowanie rajdu' : done ? 'Czekamy na resztę stawki' : Date.now() < go ? `Do startu ${unitGen(e.type)} ${n + 1} · ${esc(e.name)}` : `Na trasie ${unitGen(e.type)} ${n + 1} · ${esc(e.name)}`;
         act = btn('rally', e.type + '@' + e.at, 'Wejdź w rajd') + (finished(e) ? '' : btn('skip', i, 'Przewiń (test)'));
       }
-      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small>${goal(i)}<div class="btns">${act}${d.points ? btn('person', i, `Punkty rozwoju: ${d.points}`) : ''}</div></div>`;
+      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small>${goal(i)}<div class="btns">${act}${canCollect(i) || (licenceLevel(i) < 4 && driving(i, licenceLevel(i) + 1).every((x) => x[2])) ? btn('tab', 'LICENCJE', 'Formalności i egzamin') : ''}${d.points ? btn('person', i, `Punkty rozwoju: ${d.points}`) : ''}</div></div>`;
     }).join('');
   }
   const box = (title, inner) => `<section><h2>${title}</h2><div class="body scroll">${inner}</div></section>`;
@@ -1019,30 +1069,28 @@
   // ---- licencje
   const more = (key, title, inner) => `<details class="more" data-k="${key}"${opened.has(key) ? ' open' : ''}><summary>${title}</summary><div>${inner}</div></details>`;
   const EVENTS = [
-    ['KJS', 'KJS i mistrzostwa KJS', 'Amatorska konkursowa jazda samochodem: krótkie próby sprawnościowe na placach i zamkniętych fragmentach dróg.', 'Samo prawo jazdy', 'Naprawdę: seryjne, zarejestrowane auto i kask. Do wyniku dolicza się kary, np. za strącony słupek albo pomyloną trasę (taryfa).'],
-    ['SKJS', 'SKJS i mistrzostwa SKJS', 'Mocniejsza odmiana KJS: więcej prób, dłuższe i szybsze.', 'Licencja A', 'Naprawdę: wyższe wymagania bezpieczeństwa niż w KJS, m.in. klatka i pasy co najmniej czteropunktowe.'],
-    ['A', 'Rajdy i mistrzostwa okręgowe', 'Pierwsze oficjalne rajdy: odcinki specjalne, harmonogram, punkty kontroli czasu.', 'Licencja A', 'Naprawdę: rajdy okręgowe PZM, licencja narodowa i auto z książką samochodu sportowego.'],
-    ['B', 'Rajdy i mistrzostwa krajowe', 'Dłuższe odcinki, mieszane nawierzchnie, zawodowe zespoły. Tu startują też auta historyczne.', 'Licencja B', 'Naprawdę: w Polsce to RSMP, a auta historyczne mają osobne mistrzostwa HRSMP.'],
-    ['C', 'Rajdy i mistrzostwa kontynentalne', 'Kilka dni, kilkanaście godzin walki, cały zespół w drodze.', 'Licencja kontynentalna', 'Naprawdę: to poziom rajdowych mistrzostw Europy.'],
-    ['W', 'Rajdy i mistrzostwa świata', 'Najwyższy poziom: najdłuższe rajdy i fabryczne programy.', 'Licencja światowa', 'Naprawdę: załogi w autach Rally1, Rally2 i Rally3; do Rally1 i Rally2 potrzebna jest najwyższa licencja.']
+    ['KJS', 'KJS i mistrzostwa KJS', 'Amatorska konkursowa jazda samochodem: krótkie próby sprawnościowe na placach i zamkniętych fragmentach dróg.', 'Samo prawo jazdy'],
+    ['SKJS', 'SKJS i mistrzostwa SKJS', 'Mocniejsza odmiana KJS: więcej prób, dłuższe i szybsze.', 'Licencja A'],
+    ['A', 'Rajdy i mistrzostwa okręgowe', 'Pierwsze oficjalne rajdy: odcinki specjalne, harmonogram, punkty kontroli czasu.', 'Licencja A'],
+    ['B', 'Rajdy i mistrzostwa krajowe', 'Dłuższe odcinki, mieszane nawierzchnie, zawodowe zespoły. Tu startują też auta historyczne.', 'Licencja B'],
+    ['C', 'Rajdy i mistrzostwa kontynentalne', 'Kilka dni, kilkanaście godzin walki, cały zespół w drodze.', 'Licencja kontynentalna'],
+    ['W', 'Rajdy i mistrzostwa świata', 'Najwyższy poziom: najdłuższe rajdy i fabryczne programy.', 'Licencja światowa']
   ];
-  function eventGuide([type, title, what, lic, real]) {
+  function eventGuide([type, title, what, lic]) {
     const c = TYPES[type], champ_ = CHAMPS.find((x) => x[0] === type);
     const rows = [['Na czym polega', what], ['Format', `${c.stages.length} × ${num(c.stages[0].km)} km, 30 załóg, co ${c.interval} s na trasę`], ['Jak często', c.every === 1 ? 'co godzinę' : `co ${c.every} godz.`],
       ['Licencja', lic], ['Klasy aut', CLASS_INFO.filter((k) => k[8].includes(type)).map((k) => k[0]).join(', ')], ['Koszt startu', zl(c.items.reduce((a, x) => a + x[1], 0)) + (type === 'KJS' ? ' plus wynajem auta' : '')],
-      ['Nagrody', c.prizes.length ? `1. ${zl(c.prizes[0])}, 2. ${zl(c.prizes[1])}, 3. ${zl(c.prizes[2])}, 4–10. ${zl(c.prizes[3])}` : 'brak'], [champ_[1], 'Punktuje każdy start w rundzie, w generalce i w klasie. Tabela jest w Rajdy › Mistrzostwa.'], ['W rzeczywistości', real]];
+      ['Nagrody', c.prizes.length ? `1. ${zl(c.prizes[0])}, 2. ${zl(c.prizes[1])}, 3. ${zl(c.prizes[2])}, 4–10. ${zl(c.prizes[3])}` : 'brak'], [champ_[1], 'Punktuje każdy start w rundzie, w generalce i w klasie. Tabela jest w Rajdy › Mistrzostwa.']];
     return more('ev-' + type, title, kv(rows) + (type === 'KJS' ? '<h3 class="sub">Krok po kroku</h3>' + kv(INTRO) : ''));
   }
   function licences() {
-    const req = (u) => `${u.km} km, ${u.starts} ${u.what}, ${u.best}`;
-    const info = [['Bez licencji', 'Wpisać kierowcę do zespołu', 'Starty w KJS'],
-      ['A', `${LICENCE_KM} km w dowolnych startach`, 'SKJS i rajdy okręgowe, kredyt, rajdówki z giełdy, pilot i drugi kierowca'],
-      ['B', `Licencja A, ${req(UPGRADES[0])}`, 'Rajdy i mistrzostwa krajowe, także w autach historycznych'],
-      ['Kontynentalna', `Licencja B, ${req(UPGRADES[1])}`, 'Rajdy i mistrzostwa kontynentalne'],
-      ['Światowa', `Licencja kontynentalna, ${req(UPGRADES[2])}`, 'Rajdy i mistrzostwa świata']];
-    return `<div class="col">${panel('Licencje', table(['Licencja', 'Co jest wymagane', 'Co daje'], info.map(([a, b, d]) => [`<strong>${a}</strong>`, b, d])), true) +
-        row(...S.drivers.map((d, i) => panel(kierowca(i), `<p>Licencja: <strong>${LIC_NAMES[licenceLevel(i)]}</strong></p>${goal(i)}`))) +
-        panel('Licencje w prawdziwym sporcie', more('real', 'Jak wygląda to w prawdziwym sporcie', kv([['ND-R', 'Licencja narodowa PZM: od 16 lat, członkostwo w klubie, badania, szkolenie i egzamin. Praktykę można zaliczyć np. czterema KJS-ami.'], ['ITD-R', 'Międzynarodowa: ND-R i co najmniej 5 startów w dwóch ostatnich sezonach.'], ['ITC-R', 'Najwyższa: otwiera też Rally1 i Rally2. ND-R i 10 startów albo ITD-R i 5 startów.']])), true)}</div>`;
+    const req = (u) => (u.type ? [`${u.km} km`, `${u.starts} ${u.what}`, `w tym ${u.clean} bez błędów`, u.best] : [`${u.km} km w dowolnych startach`])
+      .concat(u.papers.map(([, name, price]) => `${name.toLowerCase()} ${zl(price)}`)).join(', ');
+    const gives = ['SKJS i rajdy okręgowe, kredyt, rajdówki z giełdy, pilot i drugi kierowca', 'Rajdy i mistrzostwa krajowe, także w autach historycznych, 10 stopni nastawienia', 'Rajdy i mistrzostwa kontynentalne', 'Rajdy i mistrzostwa świata'];
+    const rows = [['<strong>Bez licencji</strong>', 'Wpisać kierowcę do zespołu', 'Starty w KJS']]
+      .concat(LICENCES.map((u, k) => [`<strong>${LIC_NAMES[k + 1]}</strong>`, (k ? `Licencja ${k > 2 ? LIC_NAMES[k].toLowerCase() : LIC_NAMES[k]}, ` : '') + req(u), gives[k]]));
+    const exam = S.exam ? examPanel(S.exam.driver) : '';
+    return `<div class="col">${exam}${row(...S.drivers.map((d, i) => panel(kierowca(i), road(i))))}${panel('Licencje', table(['Licencja', 'Co jest wymagane', 'Co daje'], rows), true)}</div>`;
   }
   // Informacje o grze: zakładki w Bazie wiedzy.
   function info(which) {
@@ -1273,7 +1321,7 @@
     const keep = scrolled().map((el) => [el.scrollLeft, el.scrollTop]), y = window.scrollY;
     const stat = (label, val, extra = '') => `<div class="stat"><small>${label}</small><strong>${val}</strong>${extra}</div>`;
     const next = S.drivers.findIndex((_, i) => !licensed(i));
-    const lic = next < 0 ? stat('LICENCJA A', 'zdobyta') : stat(`DO LICENCJI A · ${esc(drv(next).name)}`, `${num(drv(next).km)} / ${LICENCE_KM} km`, bar(drv(next).km / LICENCE_KM * 100));
+    const lic = next < 0 ? stat('LICENCJA A', 'zdobyta') : drv(next).km >= LICENCE_KM ? stat(`LICENCJA A · ${esc(drv(next).name)}`, 'km są, czas na formalności') : stat(`DO LICENCJI A · ${esc(drv(next).name)}`, `${num(drv(next).km)} / ${LICENCE_KM} km`, bar(drv(next).km / LICENCE_KM * 100));
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC
         <div class="team"><button class="team-logo" data-act="team" data-val="${esc(S.team)}" aria-label="Karta zespołu i logo">${logo(S.team, 36)}</button><strong>${esc(S.team)}</strong></div>
         <dl><dt>Reputacja</dt><dd>${teamRep()}</dd><dt>Budżet</dt><dd>${zl(S.money)}</dd></dl></div>
@@ -1323,12 +1371,10 @@
     entry.money = (sponsor ? sponsor.pay : 0) + (prize || 0);
     entry.dev = devPoints(place, me, km);
     d.points = (d.points || 0) + entry.dev.reduce((a, x) => a + x[1], 0);
-    const gotLicence = i === 0 && d.km >= LICENCE_KM && d.km - km < LICENCE_KM;
     S.entries = S.entries.filter((x) => x !== e);
     rallySel = 'p' + (S.log.length - 1);
     rtab = null;
     tab = 'RAJDY';
-    if (gotLicence) { tab = 'PULPIT'; rallySel = null; window.scrollTo(0, 0); }
   }
 
   // Wyszukiwarka przerysowuje tylko wyniki, żeby nie gubić kursora.
@@ -1409,6 +1455,32 @@
     if (act === 'rally') { rallySel = val || null; stageSel = null; rtab = null; tab = 'RAJDY'; window.scrollTo(0, 0); }
     if (act === 'stage') stageSel = Number(val);
     if (act === 'enter') enter(val);
+    if (act === 'paper') {
+      const [i, key] = val.split('|'), who_ = Number(i), d = drv(who_), level = licenceLevel(who_) + 1;
+      const item = LICENCES[level - 1] && LICENCES[level - 1].papers.find((x) => x[0] === key);
+      // Na pierwszą licencję można wejść pod kreskę: inaczej gracz bez pieniędzy utknąłby na zawsze.
+      if (item && !paid(who_, level, key) && (level === 1 || S.money >= item[2]) && !(key === 'exam' && S.exam)) {
+        pay(`${d.name}: ${item[1].toLowerCase()}`, -item[2]);
+        if (key === 'exam') { S.exam = { driver: who_, picks: {} }; S.examResult = null; window.scrollTo(0, 0); }
+        else d.papers = Object.assign({}, d.papers, { [level + key]: true });
+      }
+    }
+    if (act === 'answer' && S.exam) { const [q, a] = val.split('|').map(Number); S.exam.picks[q] = a; }
+    if (act === 'handin' && S.exam && Object.keys(S.exam.picks).length === 5) {
+      const who_ = S.exam.driver, d = drv(who_), set = examSet(who_);
+      const score = set.filter((q, n) => q.answers[S.exam.picks[n]] === q.good).length;
+      if (score >= 4) d.papers = Object.assign({}, d.papers, { '1exam': true });
+      else d.tries = (d.tries || 0) + 1;
+      S.examResult = score >= 4 ? null : { driver: who_, score };
+      S.exam = null;
+    }
+    if (act === 'collect') {
+      const who_ = Number(val);
+      if (canCollect(who_)) {
+        drv(who_).lic = licenceLevel(who_) + 1;
+        if (who_ === 0 && drv(who_).lic === 1) { tab = 'PULPIT'; window.scrollTo(0, 0); }
+      }
+    }
     if (act === 'dev') {
       const [i, skill] = val.split('|'), who_ = Number(i), d = drv(who_);
       const now = d && new Map(skillValues(d.name, SKILLS, who_)).get(skill);
