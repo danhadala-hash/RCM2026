@@ -174,7 +174,7 @@
       else if (place === 0) pool = C.win;
       else {
         pool = place < 8 ? C.top : place < 22 ? C.mid : C.back;
-        const extra = x.state != null && x.state < 35 ? C.worn : x.tyre === 'zimowe' ? C.winter : x.aggr >= 9 ? C.hot : x.aggr && x.aggr <= 2 ? C.calm : null;
+        const extra = x.state != null && x.state < 35 ? C.worn : x.tyre === 'zimowe' ? C.winter : x.aggr >= 9 ? C.hot : x.aggr && x.aggr <= 3 ? C.calm : null;
         if (extra && pick(seed, x.idx, stage + 100, 2) === 0) pool = extra;
       }
       const from = pick(seed, x.idx, stage, pool.length);
