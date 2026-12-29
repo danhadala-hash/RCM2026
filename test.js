@@ -43,3 +43,5 @@ const said = F.comments(3, 0, rows);
 assert.strictEqual(said.length, 29);
 assert(new Set(said).size >= 26, 'za dużo powtórek');
 console.log('OK stawka');
+assert.deepStrictEqual(F.field('KJS', 1).map((x) => x.car), F.field('KJS', 2).map((x) => x.car));
+console.log('OK auta');

@@ -18,9 +18,10 @@
   const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];
 
   function field(type, seed) {
-    const r = E.rng((seed ^ 0x2b7e1516) >>> 0);
+    const r = E.rng((seed ^ 0x2b7e1516) >>> 0), garage = E.rng(2026);
     return Array.from({ length: 29 }, () => {
-      const car = CARS[Math.floor(r() * CARS.length)];
+      // Każdy bot ma swoje auto na stałe; opony i termin zgłoszenia zmieniają się co rajd.
+      const car = CARS[Math.floor(garage() * CARS.length)];
       const winter = r() < 0.18;
       const state = Math.round((winter ? 65 : 40) + r() * (winter ? 30 : 55));
       const comp = COMPOUNDS[Math.floor(r() * 3)];

@@ -92,11 +92,14 @@ tr.me .us{color:inherit}
 .stat.next{align-items:flex-start;min-width:200px}
 .stat.next strong{font-size:13px}
 .stat.next button{font-weight:500;min-height:18px}
-.beside{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px;align-items:start}
-.strategy{border:1px solid var(--accent);padding:6px 8px}
-.strategy h3{margin:0 0 4px;font-size:11px;text-transform:uppercase}
-.strategy .btns button{min-width:30px}
-@media(max-width:1000px){.beside{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:2px solid var(--accent);margin:6px 0 8px}
+.tabs button{border-bottom:0;border-radius:2px 2px 0 0;min-height:28px;padding:0 12px}
+.strategy{border-top:1px solid #3a4247;margin-top:8px;padding-top:6px}
+.strategy .btns button{min-width:30px;color:#e8eee9}
+.strategy .btns button[aria-pressed=true]{color:var(--on-accent)}
+.plan{display:flex;flex-wrap:wrap;gap:12px;color:#8b979d;font-size:11px}
+.plan .next{color:#e8eee9;font-weight:700}
+input[type=search]{max-width:420px}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}
