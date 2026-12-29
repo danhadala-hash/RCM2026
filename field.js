@@ -15,6 +15,29 @@
   const OWN = { rent: ['K2', 'N2'], rentk1: ['K1', 'A5'], rentcivic: ['K2', 'N2'], h14: ['K1', 'A5'], h16: ['K2', 'N2'], c20: ['K3', 'N3'] };
 
   const official = (type) => type !== 'KJS' && type !== 'SKJS';
+  // Giełda: trzy auta cywilne i rajdówki z różnych epok. Ceny robocze, celowo zaporowe.
+  const CIVIL = ['KJS', 'SKJS', 'A', 'B'];
+  const CATALOG = [
+    ['h14', 'Peugeot 106', '1.4 · 75 KM', 'A5', 2004, 164000, 9500, 0, CIVIL],
+    ['h16', 'Citroën C2', '1.6 · 125 KM', 'N2', 2007, 121000, 12000, -0.01, CIVIL],
+    ['c20', 'Renault Clio', '2.0 · 172 KM', 'N3', 2009, 87000, 18000, -0.025, CIVIL],
+    ['r2fiesta', 'Ford Fiesta R2', '1.6 · 180 KM', 'R2', 2013, 38000, 95000, -0.034, ['A', 'B']],
+    ['r5clio', 'Renault Clio Rally5', '1.3 turbo · 180 KM', 'Rally5', 2021, 16000, 220000, -0.036, ['A', 'B', 'C']],
+    ['evo9', 'Mitsubishi Lancer Evo IX', '2.0 turbo · 280 KM', 'N4', 2006, 74000, 230000, -0.048, ['A', 'B']],
+    ['c2s16', 'Citroën C2 S1600', '1.6 · 215 KM', 'S1600', 2004, 31000, 260000, -0.045, ['A', 'B']],
+    ['r4208', 'Peugeot 208 Rally4', '1.2 turbo · 210 KM', 'Rally4', 2021, 12000, 380000, -0.044, ['A', 'B', 'C']],
+    ['s2000', 'Peugeot 207 S2000', '2.0 · 280 KM', 'S2000', 2009, 27000, 520000, -0.062, ['B', 'C']],
+    ['maxi', 'Peugeot 306 Maxi', '2.0 · 285 KM', 'Kit Car', 1998, 22000, 680000, -0.056, ['B']],
+    ['rs1800', 'Ford Escort RS1800', '2.0 · 250 KM', 'Grupa 4', 1979, 41000, 750000, -0.04, ['B']],
+    ['delta', 'Lancia Delta Integrale', '2.0 turbo · 300 KM', 'Grupa A', 1992, 36000, 900000, -0.06, ['B']],
+    ['fabia', 'Škoda Fabia Rally2', '1.6 turbo · 290 KM', 'Rally2', 2022, 9000, 1350000, -0.075, ['B', 'C', 'W']],
+    ['wrc01', 'Subaru Impreza WRC', '2.0 turbo · 300 KM', 'WRC 2.0T', 2001, 18000, 2200000, -0.074, ['B']],
+    ['polo', 'Volkswagen Polo R WRC', '1.6 turbo · 315 KM', 'WRC 1.6T', 2015, 11000, 3800000, -0.085, ['B']],
+    ['t16', 'Peugeot 205 T16', '1.8 turbo · 450 KM', 'Grupa B', 1985, 14000, 5500000, -0.076, ['B']],
+    ['yaris', 'Toyota GR Yaris Rally1', '1.6 turbo · 380 KM', 'Rally1', 2024, 6000, 6000000, -0.1, ['W']],
+    ['quattro', 'Audi Sport Quattro S1', '2.1 turbo · 475 KM', 'Grupa B', 1985, 9000, 9500000, -0.08, ['B']]
+  ].map(([key, name, engine, klasa, rok, odo, price, factor, events]) => ({ key, name, engine, klasa, rok, odo, price, factor, events }));
+  CATALOG.forEach((m) => { if (!OWN[m.key]) OWN[m.key] = [m.klasa, m.klasa]; });
   const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];
 
   // ---- wyższe poziomy: osobni kierowcy, zespoły i rajdówki (wszystko zmyślone poza modelami aut)
@@ -171,6 +194,6 @@
     return s;
   }
 
-  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES, official, PRO, baseOf, botName, botIndex, proName };
+  const api = { CATALOG, CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES, official, PRO, baseOf, botName, botIndex, proName };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);
