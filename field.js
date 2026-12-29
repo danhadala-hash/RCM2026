@@ -17,11 +17,53 @@
   const official = (type) => type !== 'KJS' && type !== 'SKJS';
   const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];
 
+  // ---- wyższe poziomy: osobni kierowcy, zespoły i rajdówki (wszystko zmyślone poza modelami aut)
+  // Numer bota w całej grze: 0–28 amatorzy, 100+ krajowi, 200+ kontynentalni, 300+ światowi.
+  const PRO = {
+    B: {
+      base: 100, overall: 45, rep: 80, km: 3000,
+      first: 'Adrian Borys Czesław Damian Ernest Franciszek Gustaw Henryk Ignacy Julian Konrad Leon Marcel Norbert Olgierd Patryk Remigiusz Seweryn Tadeusz Wiktor Zenon Aleksander Bruno Cyprian Dominik Edyta Fabian Gracjan Halina'.split(' '),
+      last: 'Arendt Bielski Czerwiński Dobosz Ferenc Grabowski Hajduk Iwański Jarosz Kalinowski Lenart Maciejak Niemiec Olszak Pawlicki Rogala Sadowski Tokarz Urbaniak Walczyk Zawada Bednarz Cichy Drozd Gołąb Kruszyna Ostrowski Piasecki Wolski'.split(' '),
+      teams: [['Orlik Rally Team', 'Rzeszów'], ['Stalowa Pętla', 'Gliwice'], ['Mazovia Speed', 'Warszawa'], ['Sudety Rally', 'Kłodzko'], ['Bałtyk Motorsport', 'Gdynia'], ['Wrocław Rally Lab', 'Wrocław'], ['Beskid Racing', 'Bielsko-Biała'], ['Lubelska Szutrówka', 'Lublin'], ['Kielce Gravel', 'Kielce'], ['Poznań Performance', 'Poznań']],
+      who: 'Zespół krajowy z pełnym etatem i własną serwisówką.',
+      cars: [['Citroën C2', 'N2'], ['Peugeot 206', 'N2'], ['Honda Civic', 'N3'], ['Renault Clio', 'N3'], ['Suzuki Swift', 'A5'], ['Citroën Saxo', 'A5'], ['Mitsubishi Lancer Evo', 'N4'], ['Subaru Impreza', 'N4']]
+    },
+    C: {
+      base: 200, overall: 60, rep: 300, km: 14000,
+      first: 'Alessio Bastien Carlos Dario Emil Florian Gaël Hannes Iker Jonas Kasper Lorenzo Matthias Nils Oriol Pascal Quentin Rui Stefan Tiago Ulrik Vincent Wim Xavier Yannick Zoran Anders Bruna Clara'.split(' '),
+      last: 'Albrecht Bianchi Costa Delorme Eriksen Fontana Garrido Holm Ibarra Jansen Keller Lombardi Moreau Novak Oliveira Peeters Ricci Santoro Thaler Urquijo Vidal Weiss Ziegler Brandt Carvalho Dubois Ferrand Grimaldi Haas'.split(' '),
+      teams: [['Adriatic Rally', 'Rijeka'], ['Iberia Motorsport', 'Girona'], ['Alpenwerk', 'Innsbruck'], ['Scuderia Ponte', 'Werona'], ['Nordsee Rallye', 'Hamburg'], ['Lusitana Sport', 'Porto'], ['Atelier Vosges', 'Épinal'], ['Flanders Stage', 'Ypres'], ['Tatra Line', 'Poprad'], ['Balkan Gravel', 'Nisz']],
+      who: 'Zawodowy zespół objeżdżający cały kontynent.',
+      cars: [['Renault Clio Rally5', 'Rally5'], ['Ford Fiesta Rally5', 'Rally5'], ['Peugeot 208 Rally4', 'Rally4'], ['Opel Corsa Rally4', 'Rally4'], ['Ford Fiesta Rally3', 'Rally3'], ['Renault Clio Rally3', 'Rally3'], ['Škoda Fabia Rally2', 'Rally2'], ['Citroën C3 Rally2', 'Rally2']]
+    },
+    W: {
+      base: 300, overall: 75, rep: 600, km: 32000,
+      first: 'Aaro Benat Callum Daichi Eetu Facundo Gethin Hamish Ilmari Joaquín Kenji Lasse Mikko Nicolás Otto Pekka Ronan Sami Taavi Urho Veikko Wyatt Yuto Arvid Birk Cian Diego Elina Freya'.split(' '),
+      last: 'Aaltonen Benavides Crawford Endo Forsberg Gallagher Heikkilä Iturbe Juvonen Kallas Lindqvist Macrae Nakagawa Ortega Pihlaja Quiroga Rautio Sutherland Tamm Ueda Virtanen Whitlock Yamane Ahonen Brevik Cordero Dahl Eskola Furuta'.split(' '),
+      teams: [['Aurora Works', 'Jyväskylä'], ['Kiso Racing', 'Nagoja'], ['Highland Motorsport', 'Inverness'], ['Pampa Factory', 'Córdoba'], ['Baltic Apex', 'Tartu'], ['Fjell Rallysport', 'Lillehammer'], ['Savanna Stage', 'Nairobi'], ['Outback Works', 'Perth'], ['Sierra Uno', 'Guadalajara'], ['Monte Corsa', 'Gap']],
+      who: 'Zespół fabryczny albo tuż obok fabryki.',
+      cars: [['Toyota GR Yaris Rally1', 'Rally1'], ['Hyundai i20 Rally1', 'Rally1'], ['Ford Puma Rally1', 'Rally1'], ['Škoda Fabia Rally2', 'Rally2'], ['Toyota GR Yaris Rally2', 'Rally2'], ['Ford Fiesta Rally3', 'Rally3']]
+    }
+  };
+  const levelOf = (g) => g >= 300 ? 'W' : g >= 200 ? 'C' : g >= 100 ? 'B' : null;
+  const baseOf = (type) => PRO[type] ? PRO[type].base : 0;
+  const proName = (type, i) => `${PRO[type].first[i]} ${PRO[type].last[(i * 7) % 29]}`;
+  const botName = (g) => levelOf(g) ? proName(levelOf(g), g - PRO[levelOf(g)].base) : E.NAMES[g];
+  const ALL = Array.from({ length: 29 }, (_, i) => i).concat(...Object.keys(PRO).map((t) => Array.from({ length: 29 }, (_, i) => PRO[t].base + i)));
+  const botIndex = (name) => { const g = ALL.find((k) => botName(k) === name); return g === undefined ? -1 : g; };
+  function proCar(type, i) {
+    const garage = E.rng(2026 + PRO[type].base), cars = PRO[type].cars;
+    let car;
+    for (let k = 0; k <= i; k++) car = cars[Math.floor(garage() * cars.length)];
+    return car;
+  }
+
   function field(type, seed) {
     const r = E.rng((seed ^ 0x2b7e1516) >>> 0), garage = E.rng(2026);
-    return Array.from({ length: 29 }, () => {
+    return Array.from({ length: 29 }, (_, i) => {
       // Każdy bot ma swoje auto na stałe; opony i termin zgłoszenia zmieniają się co rajd.
-      const car = CARS[Math.floor(garage() * CARS.length)];
+      let car = CARS[Math.floor(garage() * CARS.length)];
+      if (PRO[type]) { const c = proCar(type, i); car = [c[0], c[1], c[1]]; }
       const winter = r() < 0.18;
       const state = Math.round((winter ? 65 : 40) + r() * (winter ? 30 : 55));
       const comp = COMPOUNDS[Math.floor(r() * 3)];
@@ -35,13 +77,21 @@
   const ENGINES = {
     'Fiat Seicento': '1.1 · 54 KM', 'Peugeot 106': '1.4 · 75 KM', 'Citroën Saxo': '1.4 · 75 KM', 'Suzuki Swift': '1.3 · 85 KM',
     'Peugeot 206': '1.4 · 75 KM', 'Opel Corsa': '1.4 · 90 KM', 'Ford Fiesta': '1.4 · 80 KM', 'Honda Civic': '1.6 · 125 KM', 'Citroën C2': '1.4 · 75 KM',
+    'Mitsubishi Lancer Evo': '2.0 turbo · 280 KM', 'Subaru Impreza': '2.0 turbo · 265 KM', 'Renault Clio Rally5': '1.3 turbo · 180 KM', 'Ford Fiesta Rally5': '1.0 turbo · 180 KM',
+    'Peugeot 208 Rally4': '1.2 turbo · 210 KM', 'Opel Corsa Rally4': '1.2 turbo · 210 KM', 'Ford Fiesta Rally3': '1.5 turbo · 215 KM', 'Renault Clio Rally3': '1.3 turbo · 260 KM',
+    'Škoda Fabia Rally2': '1.6 turbo · 290 KM', 'Citroën C3 Rally2': '1.6 turbo · 285 KM', 'Toyota GR Yaris Rally2': '1.6 turbo · 290 KM',
+    'Toyota GR Yaris Rally1': '1.6 turbo · 380 KM', 'Hyundai i20 Rally1': '1.6 turbo · 380 KM', 'Ford Puma Rally1': '1.6 turbo · 380 KM',
     'Renault Clio': '2.0 · 172 KM', 'BMW E36': '1.8 · 115 KM', 'Volkswagen Golf': '2.0 · 115 KM', 'Mazda MX-5': '1.8 · 140 KM'
   };
   function botVehicle(idx) {
+    const r = E.rng(5000 + idx), level = levelOf(idx);
+    if (level) {
+      const [name, cls] = proCar(level, idx - PRO[level].base);
+      return { name, kjs: '—', cyc: cls, level, rok: (level === 'B' ? 2003 : 2020) + Math.floor(r() * (level === 'B' ? 14 : 7)), odo: 3000 + Math.floor(r() * 45000), engine: ENGINES[name] };
+    }
     const garage = E.rng(2026);
     let car;
     for (let k = 0; k <= idx; k++) car = CARS[Math.floor(garage() * CARS.length)];
-    const r = E.rng(5000 + idx);
     return { name: car[0], kjs: car[1], cyc: car[2], rok: 1997 + Math.floor(r() * 12), odo: 60000 + Math.round(r() * 200) * 1000 + Math.floor(r() * 999), engine: ENGINES[car[0]] };
   }
 
@@ -61,13 +111,17 @@
   ];
   const AGES = [19, 22, 24, 27, 29, 31, 34, 38, 43, 51];
   function hashText(t) { return Array.from(t).reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7); }
-  const teams = () => TEAMS.map(([name, city, who, from, why]) => ({ name, city, who, from, why }));
+  const teams = () => TEAMS.map(([name, city, who, from, why]) => ({ name, city, who, from, why }))
+    .concat(...Object.values(PRO).map((p) => p.teams.map(([name, city]) => ({ name, city, who: p.who, from: city, why: 'Rajdy to ich praca.' }))));
   // Zawodnik idx (0–28): zespół, wiek, miasto i przejechane dotąd km.
   function profile(idx, name) {
-    let k = idx, t = 0;
+    const level = levelOf(idx), p = level && PRO[level];
+    let k = level ? idx - p.base : idx, t = 0;
     while (k >= TEAMS[t][5]) { k -= TEAMS[t][5]; t++; }
     const r = E.rng(hashText(name));
-    return { team: TEAMS[t][0], city: TEAMS[t][1], age: AGES[Math.floor(r() * AGES.length)], km: Math.round(Math.pow(r(), 2) * 600) };
+    const age = AGES[Math.floor(r() * AGES.length)], x = r();
+    if (level) return { team: p.teams[t][0], city: p.teams[t][1], age, km: Math.round(p.km * (1 + x)), overall: p.overall + Math.floor(r() * 16), rep: p.rep + Math.floor(r() * p.rep) };
+    return { team: TEAMS[t][0], city: TEAMS[t][1], age, km: Math.round(Math.pow(x, 2) * 600) };
   }
 
   // ---- komentarze (bez form męskich i żeńskich)
@@ -117,6 +171,6 @@
     return s;
   }
 
-  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES, official };
+  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES, official, PRO, baseOf, botName, botIndex, proName };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);

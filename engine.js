@@ -99,6 +99,6 @@
     return { pressure: done >= 1, friend: done >= 2, maxAggr: done >= 2 ? 15 : 10, notes: done >= 3 };
   }
 
-  const api = { STAGES, DEFAULTS, ERR, rng, wearPer10, runPlayer, runBots, standings, unlocks, gainPerPoint, skills };
+  const api = { NAMES, STAGES, DEFAULTS, ERR, rng, wearPer10, runPlayer, runBots, standings, unlocks, gainPerPoint, skills };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);
