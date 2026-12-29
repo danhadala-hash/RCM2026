@@ -30,8 +30,12 @@
   ];
   const PILOTS = ['Anna Wilczek', 'Marek Sowiński', 'Kuba Lis'];
 
+  const THEMES = [['grafit', 'Grafit'], ['granat', 'Granat'], ['papier', 'Papier']];
+  let theme = 'grafit';
+  try { theme = localStorage.getItem('rmc-theme') || theme; } catch (e) { /* brak zapisu */ }
+  document.documentElement.dataset.theme = theme;
   let S;
-  let tab = 'PULPIT', mine = true, view = '', stageSel = null, rallySel = null, carSel = null, who = 0, filter = 'ALL';
+  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, who = 0, filter = 'ALL';
 
   // ---- czas, formaty
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -218,8 +222,8 @@
     const list = schedule(Date.now(), Date.now() + 24 * HOUR).filter((r) => type === 'ALL' || r.type === type);
     return rallyTable(list.slice(0, n).map(rallyRow));
   }
-  const upcomingPanel = () => panel('Nadchodzące rajdy', `<div class="btns">${btn('mine', 1, 'Zespołu', mine)}${btn('mine', 0, 'Wszystkie', !mine)}</div>` +
-    (!mine ? upcoming(6, 'ALL') : S.entries.length ? rallyTable(S.entries.map(entryRow)) : none('Żaden kierowca nie jest zapisany.')), true, 'RAJDY');
+  const upcomingPanel = () => panel('Nadchodzące rajdy', `<div class="btns">${btn('mine', 0, 'Wszystkie', !mine)}${btn('mine', 1, 'Zgłoszenia zespołu', mine)}</div>` +
+    (!mine ? `<div class="btns">${S.drivers.map((d, i) => btn('who', i, 'Zapisuję: ' + esc(d.name), who === i)).join('')}</div>` + upcoming(10, 'ALL') : S.entries.length ? rallyTable(S.entries.map(entryRow)) : none('Żaden kierowca nie jest zapisany.')), true, 'RAJDY');
 
   function archive() {
     const own = S.log.map((l, i) => ({ at: l.at || 0, type: l.type, name: l.name, id: 'p' + i, l }));
@@ -423,7 +427,8 @@
     const lic = next < 0 ? stat('LICENCJA A', 'zdobyta') : stat(`DO LICENCJI A · ${esc(drv(next).name)}`, `${num(drv(next).km)} / ${LICENCE_KM} km`, bar(drv(next).km / LICENCE_KM * 100));
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
       ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
-      <button data-act="reset">Od nowa</button></nav>
+      <button data-act="reset">Od nowa</button>
+      <div class="themes"><small>Kolory</small>${THEMES.map(([k, v]) => btn('theme', k, v, theme === k)).join('')}</div></nav>
       <div class="page"><header class="top">${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}${lic}</header>
       <main>${PAGES[tab]()}</main></div></div>`;
   }
@@ -438,7 +443,6 @@
     else if (setup.pilot === 'friend' && E.unlocks(d.done).notes) setup.pilot = 'notes';
     pay(`${d.name}: start, ${r.name}`, -costOf(who, type, car));
     S.entries.push({ driver: who, type, car: car.id, at: r.at, start: r.at, name: r.name, seed: r.seed, setup });
-    mine = true;
   }
 
   function finishRally(i) {
@@ -475,6 +479,11 @@
     const { act, val } = b.dataset;
     if (act === 'tab') { tab = val; rallySel = null; carSel = null; stageSel = null; window.scrollTo(0, 0); }
     if (act === 'mine') mine = val === '1';
+    if (act === 'theme') {
+      theme = val;
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('rmc-theme', theme); } catch (err) { /* brak zapisu */ }
+    }
     if (act === 'filter') filter = val;
     if (act === 'who') who = Number(val);
     if (act === 'pick') { who = Number(val); tab = 'RAJDY'; rallySel = null; }
