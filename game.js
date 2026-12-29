@@ -483,7 +483,7 @@
     // Opony i ciśnienie należą do auta i konkretnego startu, nie do kierowcy.
     const wheels = entry ? `<strong>Opony na ten start</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}` : '';
     return panel(title, `${wheels}<strong>Pilot</strong>${pilot}
-      <strong>Nastawienie</strong><div class="btns att">${aggr}</div>${scale()}<p>${experienceAt(i, s.aggr)} ${nextLevel(i)}</p>`, true);
+      <strong>Nastawienie</strong><div class="btns att">${aggr}</div><p>${experienceAt(i, s.aggr)} ${nextLevel(i)}</p>`, true);
   }
 
   // ---- ustawienia auta
@@ -529,7 +529,6 @@
   // Pięć stopni (co drugi z dziesięciu), a od licencji B pełna dziesiątka.
   const levels = (i) => licenceLevel(i) >= 2 ? ATT_VALUES : ATT_VALUES.filter((_, k) => k % 2 === 1);
   const snap = (i, v) => nearest(levels(i), v);
-  const scale = () => '<div class="scale"><span>wolno</span><span>flat out</span></div>';
   const nextLevel = (i) => licenceLevel(i) >= 2 ? '' : 'Od licencji B skala ma 10 stopni.';
 
   // ---- plan na próby: można go ustawić przed rajdem i zmieniać dla każdej nieprzejechanej próby
@@ -588,7 +587,7 @@
     const i = e.driver, d = drv(i), s = e.setup;
     const all = levels(i).map((a) => btn('set', `${i}|aggr|${a}`, attName(a), snap(i, s.aggr) === a && !s.plan, started(e))).join('');
     return `<p>${riderLink(d.name)} · overall ${overallOf(i)} · ${experienceMain(i)}</p>
-      <h3 class="sub">Strategia: cały rajd</h3><div class="btns att">${all}</div>${scale()}<p>${experienceAt(i, s.aggr)}</p>
+      <h3 class="sub">Strategia: cały rajd</h3><div class="btns att">${all}</div><p>${experienceAt(i, s.aggr)}</p>
       <h3 class="sub">Strategia na każdy odcinek</h3>${planEditor(e)}<p><small>${nextLevel(i)} Domyślne nastawienie kierowcy zmienisz na jego karcie.</small></p>`;
   }
   function pilotTab(e) {
@@ -621,7 +620,7 @@
     const buttons = levels(e.driver).map((a) => btn('attitude', `${e.driver}|${a}`, attName(a), now === a)).join('');
     return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD ${unitGen(e.type).toUpperCase()} ${n + 1}</span></div>
       <p class="odds">${experienceAt(e.driver, now)}</p>
-      <p><small>Jedno kliknięcie ustawia całą resztę rajdu; niżej zmienisz każdy odcinek osobno.</small></p><div class="btns att">${buttons}</div>${scale()}${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
+      <p><small>Jedno kliknięcie ustawia całą resztę rajdu; niżej zmienisz każdy odcinek osobno.</small></p><div class="btns att">${buttons}</div>${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
   }
 
   // ---- rajd na żywo

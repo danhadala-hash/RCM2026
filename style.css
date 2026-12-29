@@ -168,9 +168,6 @@ section.wide{flex-basis:100%}
 .skills{grid-template-columns:repeat(auto-fill,minmax(max(180px,calc(50% - 12px)),1fr))}
 @media(max-width:700px){.rallies table,.rallies tbody,.rallies tr,.rallies td{display:block;width:auto}.rallies tr:first-child{display:none}.rallies tr{border-bottom:1px solid var(--line);padding:6px 0}.rallies table td{border:0;padding:2px 0}.rallies td:first-child small{display:inline;margin-left:8px}}
 .col>section{flex:none}
-.scale{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;max-width:394px}
-.scale span:first-child::after{content:" ◄"}
-.scale span:last-child::before{content:"► "}
 .lost{color:#ff8a65;white-space:nowrap}
 button.plus{margin-left:6px;padding:0 7px;min-width:28px;line-height:18px}
 @media (max-width:700px){button.plus{min-height:32px}}
