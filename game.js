@@ -48,7 +48,8 @@
   const clock = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const running = (ms) => `<span class="clk" data-since="${ms}">${fmt(Math.max(0, (Date.now() - ms) / 1000))}</span>`;
   const num = (v) => v.toFixed(1).replace('.', ',');
-  const zl = (v) => v.toLocaleString('pl-PL') + ' zł';
+  // Kwoty jak „10 000PLN”.
+  const zl = (v) => v.toLocaleString('pl-PL', { useGrouping: 'always' }) + 'PLN';
   const hhmm = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
   const when = (ms) => new Date(ms).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' ' + hhmm(ms);
   const left = (ms) => { const x = Math.max(0, Math.ceil((ms - Date.now()) / 1000)), p = (n) => String(n).padStart(2, '0'); return p(Math.floor(x / 3600)) + ':' + p(Math.floor(x / 60) % 60) + ':' + p(x % 60); };
@@ -299,7 +300,7 @@
   const INTRO = [
     ['Co to jest KJS', 'Konkursowa jazda samochodem: 6 prób po 1,7 km. Startuje 30 załóg, co 30 sekund. Kolejne próby ruszają co 30 minut. KJS odbywa się co godzinę.'],
     ['Jak się zapisać', 'Na Pulpicie w „Nadchodzące rajdy” kliknij Zapisz. Samo zgłoszenie wystarcza: kierowca pojedzie, nawet gdy nic więcej nie ustawisz.'],
-    ['Koszty', 'Wpisowe 300 zł, paliwo, opony i dojazd po 100 zł, do tego wynajem auta (cena w szczegółach auta). KJS nie daje nagród pieniężnych.'],
+    ['Koszty', 'Wpisowe 300PLN, paliwo, opony i dojazd po 100PLN, do tego wynajem auta (cena w szczegółach auta). KJS nie daje nagród pieniężnych.'],
     ['Nastawienie', 'Na start masz poziomy od 1 do 5; 5 to jazda normalna. Kolejne otwierają się z doświadczeniem: po kilometrach przejechanych na poprzednim poziomie. Wyższe to odważniejsza jazda: większa stawka i większe ryzyko. Ile dokładnie, sprawdzisz tylko na trasie. Ustawisz je przed rajdem na każdą próbę i możesz zmieniać przed każdą nieprzejechaną.'],
     ['Opony i warunki', 'Wybierasz letnie albo zimowe; zużywają się z każdym kilometrem. Które i kiedy się opłaca, pokażą Twoje dane.'],
     ['W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'],
@@ -307,8 +308,8 @@
   ];
   const LICENCE_NEWS = [
     ['SKJS', '8 prób po 2,5 km, co godzinę. Potrzebne własne auto.'],
-    ['Rajdy okręgowe', 'Oficjalne rajdy: 6 odcinków po 10 km, co 4 godziny. Nagrody: 1. 5 000 zł, 2. 3 000 zł, 3. 2 000 zł, 4–10. po 800 zł. Potrzebne własne auto.'],
-    ['Kredyt i giełda aut', `Kredyt ${zl(LOAN)} i ${zl(PARENTS)} od rodziców. Na giełdzie czekają trzy auta od 9 500 do 18 000 zł.`],
+    ['Rajdy okręgowe', 'Oficjalne rajdy: 6 odcinków po 10 km, co 4 godziny. Nagrody: 1. 5 000PLN, 2. 3 000PLN, 3. 2 000PLN, 4–10. po 800PLN. Potrzebne własne auto.'],
+    ['Kredyt i giełda aut', `Kredyt ${zl(LOAN)} i ${zl(PARENTS)} od rodziców. Na giełdzie czekają trzy auta od 9 500 do 18 000PLN.`],
     ['Pilot', 'Wybierasz jednego z trzech. Ktoś, kto czyta trasę, zanim ją zobaczysz.'],
     ['Drugi kierowca', 'Do zespołu może dołączyć ktoś jeszcze. Będziesz prowadzić dwóch kierowców naraz.'],
     ['Pieniądze', 'Nowe starty są droższe niż KJS. Pilnuj kasy: nagrody dostaje tylko pierwsza dziesiątka rajdu okręgowego.']
@@ -784,7 +785,7 @@
     if (last) add('SMS', 'Mama', last.place <= 10 ? `Kierowca ${drv(last.driver).name}, tata widział wyniki. Udaje, że go to nie rusza.` : `Kierowca ${drv(last.driver).name}, cały jesteś? To dobrze. Zjedz coś.`);
     if (!licensed(0)) add('SMS', (S.cars.find((c) => !c.own) || {}).lender || FRIEND_NAME, S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
     else add('FABUŁA', 'Garaż', `Kierowca ${drv(0).name} ma licencję A. Rajdy wciągnęły na dobre.`);
-    add('FABUŁA', 'Dzień 1', `10 000 zł oszczędności, pożyczone auto i jedno marzenie. Kierowca ${drv(0).name} zaczyna.`);
+    add('FABUŁA', 'Dzień 1', `10 000PLN oszczędności, pożyczone auto i jedno marzenie. Kierowca ${drv(0).name} zaczyna.`);
     return m.map((x) => `<div class="note"><small>${x.tag} · ${x.from}</small><p>${esc(x.text)}</p></div>`).join('');
   }
   function prepList() {
@@ -800,6 +801,13 @@
       return `<small class="who">${kierowca(i)}</small>${inner}`;
     }).join('');
   }
+  // Cel kierowcy i to, czego do niego brakuje.
+  function goal(i) {
+    const d = drv(i);
+    const [aim, need] = licensed(i) ? ['zdobycie licencji B', 'jeszcze nieustalone']
+      : ['zdobycie licencji A', `przejechane ${LICENCE_KM} km (masz ${num(d.km)} km)`];
+    return `<div class="goal"><b>Cel: ${aim}</b><small>Wymagania: ${need}</small>${licensed(i) ? '' : bar(d.km / LICENCE_KM * 100)}</div>`;
+  }
   function driverCards() {
     return S.drivers.map((d, i) => {
       const e = entryOf(i);
@@ -812,7 +820,7 @@
         info = finished(e) ? 'Zamknij meldunek' : done ? 'Czekamy na resztę stawki' : Date.now() < go ? `Do startu próby ${n + 1} · ${esc(e.name)}` : `Na trasie próby ${n + 1} · ${esc(e.name)}`;
         act = btn('rally', e.type + '@' + e.at, 'Wejdź w rajd') + (finished(e) ? '' : btn('skip', i, 'Przewiń (test)'));
       }
-      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small><small>Licencja: ${licensed(i) ? 'A' : `brak, ${num(d.km)}/${LICENCE_KM} km`}</small><div class="btns">${act}${btn('defaults', i, 'Strategia domyślna')}</div></div>`;
+      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small>${goal(i)}<div class="btns">${act}</div></div>`;
     }).join('');
   }
   const box = (title, inner) => `<section><h2>${title}</h2><div class="body scroll">${inner}</div></section>`;
@@ -1019,15 +1027,15 @@
   }
   function carMarket() {
     if (!licensed(0)) return panel('Giełda aut', locked(3), true);
-    const loan = S.loan ? '' : panel('Kredyt na auto', `<p>${zl(LOAN)} na rok, rata ok. 1 400 zł. Rodzice dokładają ${zl(PARENTS)}.</p><button class="main" data-act="loan">BIORĘ KREDYT</button>`, true);
+    const loan = S.loan ? '' : panel('Kredyt na auto', `<p>${zl(LOAN)} na rok, rata ok. 1 400PLN. Rodzice dokładają ${zl(PARENTS)}.</p><button class="main" data-act="loan">BIORĘ KREDYT</button>`, true);
     const offers = MARKET.map((m) => [m.name, m.klasa, m.engine, m.rok, m.odo.toLocaleString('pl-PL') + ' km', zl(m.price), carById(m.key) ? 'kupione' : btn('buy', m.key, 'Kup', false, S.money < m.price)]);
     return loan + panel('Giełda aut', table(['Auto', 'Klasa', 'Silnik', 'Rocznik', 'Przebieg', 'Cena', ''], offers), true);
   }
-  const money = () => row(panel('Kasa', kv([['Stan', `<strong>${zl(S.money)}</strong>`], ['Kredyt', S.loan ? `${zl(LOAN)}, rata ok. 1 400 zł (spłata jeszcze nienaliczana)` : 'brak']])),
+  const money = () => row(panel('Kasa', kv([['Stan', `<strong>${zl(S.money)}</strong>`], ['Kredyt', S.loan ? `${zl(LOAN)}, rata ok. 1 400PLN (spłata jeszcze nienaliczana)` : 'brak']])),
     panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [l.items ? esc(l.what) + costBox('led-' + a.length, l.items, 'składowe: ') : esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).reverse().map((x) => x.r))));
 
   const PAGES = {
-    PULPIT: () => introNeeded() ? briefing(`Odprawa przed pierwszym KJS`, `${esc(drv(0).name)}, masz 10 000 zł, wynajęte auto i żadnego doświadczenia. Tak to działa:`, INTRO, 'intro', 'ROZUMIEM, ZAPISUJĘ SIĘ')
+    PULPIT: () => introNeeded() ? briefing(`Odprawa przed pierwszym KJS`, `${esc(drv(0).name)}, masz 10 000PLN, wynajęte auto i żadnego doświadczenia. Tak to działa:`, INTRO, 'intro', 'ROZUMIEM, ZAPISUJĘ SIĘ')
       : licenceNews() ? briefing('Masz licencję A', `Kierowca ${esc(drv(0).name)} ma za sobą ${num(drv(0).km)} km. Od teraz dochodzą nowe możliwości:`, LICENCE_NEWS, 'licence', 'ROZUMIEM, CO DALEJ?')
       : milestones() + `<div class="drivers">${driverCards()}${box('Powiadomienia', notes())}${box('Przygotowanie do startu', prepList())}</div>` + upcomingPanel() +
       `<div class="grid">${panel('Stan zespołu', stateInfo(), false, 'ZESPÓŁ')}${panel('Ostatni wynik', lastResult(), false, 'BAZA WIEDZY')}</div>`,
@@ -1092,10 +1100,12 @@
     const stat = (label, val, extra = '') => `<div class="stat"><small>${label}</small><strong>${val}</strong>${extra}</div>`;
     const next = S.drivers.findIndex((_, i) => !licensed(i));
     const lic = next < 0 ? stat('LICENCJA A', 'zdobyta') : stat(`DO LICENCJI A · ${esc(drv(next).name)}`, `${num(drv(next).km)} / ${LICENCE_KM} km`, bar(drv(next).km / LICENCE_KM * 100));
-    app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
+    app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC
+        <div class="team"><button class="team-logo" data-act="team" data-val="${esc(S.team)}" aria-label="Karta zespołu i logo">${logo(S.team, 36)}</button><strong>${esc(S.team)}</strong></div>
+        <dl><dt>Reputacja</dt><dd>${teamRep()}</dd><dt>Kasa</dt><dd>${zl(S.money)}</dd></dl></div>
       ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
       <button data-act="reset">Od nowa</button></nav>
-      <div class="page"><header class="top">${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}${lic}${nextStarts()}</header>
+      <div class="page"><header class="top">${lic}${nextStarts()}</header>
       <main>${cards.length ? cardPage() : PAGES[tab]()}</main></div></div>`;
     scrolled().forEach((el, k) => { if (keep[k]) [el.scrollLeft, el.scrollTop] = keep[k]; });
     window.scrollTo(0, y);
