@@ -1,4 +1,4 @@
-# RMC: baza dowodzenia i KJS
+# RMC: pulpit i KJS
 
 Prototyp. Otwórz `index.html` w przeglądarce. Zapis gry zostaje w tej przeglądarce (osobno na każdym urządzeniu).
 

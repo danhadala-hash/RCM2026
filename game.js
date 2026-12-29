@@ -6,11 +6,11 @@
   const LICENCE_KM = 60;
   const RALLY_KM = E.STAGES.reduce((a, s) => a + s.km, 0);
   const ITEMS = [['wpisowe', 300], ['wynajem auta', 400], ['paliwo', 100], ['opony', 100], ['dojazd', 100]];
-  const TABS = ['BAZA', 'SKRZYNKA', 'KALENDARZ', 'ZESPÓŁ', 'KIEROWCA', 'PILOT', 'AUTO', 'FINANSE', 'RAJDY', 'WYNIKI', 'REPUTACJA'];
+  const TABS = ['PULPIT', 'RAJDY', 'ZAŁOGI', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
   const app = document.getElementById('app');
 
   let S = load();
-  let tab = 'BAZA', day = 0, hour = null, view = '';
+  let tab = 'PULPIT', mine = true, view = '';
 
   function load() {
     try { return migrate(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
@@ -19,7 +19,6 @@
   function migrate(s) {
     if (!s) return null;
     s.team = s.team || 'Garaż nr 4';
-    s.plan = s.plan || {};
     if (!s.ledger) {
       s.ledger = [{ what: 'oszczędności życia', sum: 10000 }];
       if (s.money !== 10000) s.ledger.push({ what: 'wcześniejsze starty', sum: s.money - 10000 });
@@ -40,10 +39,13 @@
   const hhmm = (ms) => new Date(ms).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
   const dayName = (ms) => new Date(ms).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'numeric' });
   const when = (ms) => dayName(ms) + ' ' + hhmm(ms);
-  const dayStart = (i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d.getTime(); };
-  const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const nextHour = () => { const d = new Date(); d.setHours(d.getHours() + 1, 0, 0, 0); return d.getTime(); };
-  const hoursOf = (i) => Array.from({ length: 24 }, (_, h) => { const d = new Date(dayStart(i)); d.setHours(h); return d.getTime(); }).filter((t) => t >= nextHour());
+  const left = (ms) => {
+    const x = Math.max(0, Math.ceil((ms - Date.now()) / 1000)), p = (n) => String(n).padStart(2, '0');
+    return p(Math.floor(x / 3600)) + ':' + p(Math.floor(x / 60) % 60) + ':' + p(x % 60);
+  };
+  const timer = (ms) => `<span data-until="${ms}">${left(ms)}</span>`;
+  const clockNow = () => new Date().toLocaleTimeString('pl-PL');
 
   const stageAt = (i) => S.entry.start + FIRST + i * GAP;
   const planned = () => S.entry.at || S.entry.start;
@@ -69,52 +71,8 @@
   const pilotName = () => E.unlocks(S.done).friend ? 'Kolega' : null;
   const comment = (p) => !p.err ? 'Czysto.' : p.err.type === 'pacholek' ? 'Pachołek. Mój.' : p.err.type === 'obrot' ? 'Obróciło mnie. Czekaj.' : 'Przywaliłem. Coś stuka.';
 
-  function mails() {
-    const m = [];
-    if (licensed()) m.push(['Baza', 'Licencja A.', `${num(S.km)} km w papierach. Tu kończy się prototyp.`]);
-    else if (!S.entry) m.push(['Baza', `KJS #${S.done + 1} czeka.`, S.done ? 'Slow is smooth. Smooth is fast.' : 'Meta najpierw. Czas później. Zgłoś załogę.']);
-    else m.push(['Baza', `Start ${when(planned())}.`, 'Zgłoszeni. Kasa poszła.']);
-    const fresh = [null, 'Ciśnienie w oponach.', 'Kolega na prawym fotelu. Agresja do 15.', 'Kolega nauczył się opisu.'];
-    for (let i = Math.min(S.done, 3); i > 0; i--) m.push(['Warsztat', 'Nowe w skrzynce', fresh[i]]);
-    [...S.log].reverse().forEach((l, i) => m.push(['Sędziowie', `KJS #${S.log.length - i}: ${l.place}/30`, `Czas ${fmt(l.total)}. Agresja ${l.aggr}, ciśnienie ${num(l.pressure)} bar.`]));
-    return m;
-  }
-  let mail = 0;
-  function mailbox() {
-    const m = mails();
-    const sel = m[mail] || m[0];
-    return row(`<div style="flex:1 1 200px;display:flex;flex-direction:column;gap:4px">${m.map((x, i) => `<button data-act="mail" data-val="${i}" aria-pressed="${sel === x}" style="text-align:left;padding:6px 8px">${x[0]}: ${esc(x[1])}</button>`).join('')}</div>`,
-      `<div style="flex:2 1 240px"><strong>${esc(sel[1])}</strong><br><small>od: ${sel[0]}</small><p>${esc(sel[2])}</p></div>`);
-  }
-
-  // ---- kalendarz tygodnia
-  function week() {
-    const cells = Array.from({ length: 7 }, (_, i) => {
-      const key = dayKey(dayStart(i));
-      const lines = [];
-      const past = S.log.filter((l) => l.at && dayKey(l.at) === key);
-      if (past.length > 2) lines.push(`starty: ${past.length}`); else past.forEach((l) => lines.push(`${l.place}/30`));
-      const entry = S.entry && dayKey(planned()) === key;
-      if (entry) lines.push('KJS ' + hhmm(planned()));
-      if (S.plan[key] === 'rest' && !entry) lines.push('ODPOCZYNEK');
-      return `<button data-act="day" data-val="${i}" aria-pressed="${day === i}" class="${lines.length ? 'busy' : ''}">${dayName(dayStart(i))}<br>${lines.join('<br>') || 'wolne'}</button>`;
-    }).join('');
-    const key = dayKey(dayStart(day));
-    const hours = hoursOf(day);
-    const chosen = hours.includes(hour) ? hour : hours[0];
-    let action;
-    if (S.entry && dayKey(planned()) === key) action = `<p>Załoga zgłoszona na ${hhmm(planned())}.</p>`;
-    else if (!canEnter()) action = `<p>${licensed() ? 'Prototyp ukończony.' : S.entry ? 'Jeden start naraz. Najpierw dojedź.' : 'Kasa pusta.'}</p>`;
-    else if (!hours.length) action = '<p>Dziś już nie ma startów.</p>';
-    else action = `<div class="btns"><select id="hour" aria-label="Godzina startu" style="width:auto">${hours.map((t) => `<option value="${t}" ${t === chosen ? 'selected' : ''}>${hhmm(t)}</option>`).join('')}</select>
-      <button class="main" data-act="enter">ZGŁOŚ NA KJS (${zl(cost())})</button></div>`;
-    const plan = btn('plan', 'free', 'Wolne', S.plan[key] !== 'rest') + btn('plan', 'rest', 'Odpoczynek', S.plan[key] === 'rest');
-    return panel('Plan tygodnia', `<div class="week">${cells}</div><p><strong>${dayName(dayStart(day))}</strong></p>${action}<div class="btns">${plan}</div>
-      <div class="btns"><span class="locked">TESTY: ZABLOKOWANE</span><span class="locked">SERWIS: ZABLOKOWANE</span></div>`, true);
-  }
-
   // ---- przygotowanie i rajd na żywo
-  function prep() {
+  function prep(title) {
     const u = E.unlocks(S.done);
     const frozen = started();
     const s = S.entry ? S.entry.setup : S.setup;
@@ -124,7 +82,7 @@
     if (u.friend) pilot = `<div class="btns">${btn('pilot', 'none', 'Sam', s.pilot === 'none', frozen)}${u.notes ? btn('pilot', 'notes', 'Kolega z opisem', s.pilot === 'notes', frozen) : btn('pilot', 'friend', 'Kolega', s.pilot === 'friend', frozen)}</div>`;
     const aggr = Array.from({ length: u.maxAggr }, (_, i) => btn('aggr', i + 1, i + 1, s.aggr === i + 1, frozen)).join('');
     const risk = s.aggr <= 3 ? 'niskie' : s.aggr <= 6 ? 'umiarkowane' : s.aggr <= 8 ? 'duże' : 'bardzo duże';
-    return panel('Przygotowanie do startu', `<strong>Opony drogowe</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}<strong>Pilot</strong>${pilot}
+    return panel(title, `<strong>Opony drogowe</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}<strong>Pilot</strong>${pilot}
       <strong>Agresja</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk}.</p>${locked(2)}`, true);
   }
 
@@ -137,7 +95,7 @@
     let head;
     if (finished) {
       const me = E.standings(S.name, r.me, r.bots, 6).find((x) => x.me);
-      head = `<div class="big">Meta. Cały. ${me.place}/30</div><p>Czas ${fmt(me.total)}</p><button class="main" data-act="close">DO BAZY</button>`;
+      head = `<div class="big">Meta. Cały. ${me.place}/30</div><p>Czas ${fmt(me.total)}</p><button class="main" data-act="close">ZAMKNIJ MELDUNEK</button>`;
     } else {
       head = `<p><strong>${n ? 'Po próbie ' + n : 'Start ' + when(planned())}.</strong> Następny czas o ${hhmm(stageAt(n))}. Możesz zamknąć stronę.</p><button data-act="skip">PRZEWIŃ (test)</button>`;
     }
@@ -152,12 +110,62 @@
   // ---- strony
   const resultRows = (list) => list.map((l) => [`KJS #${S.log.indexOf(l) + 1}`, l.place + '/30', fmt(l.total)]);
   const lastResults = (n) => S.log.length ? table(['Rajd', 'M', 'Czas'], resultRows([...S.log].reverse().slice(0, n))) : none('Jeszcze nic nie przejechałeś.');
-  const upcoming = (n) => {
-    const list = [];
-    if (S.entry) list.push([when(planned()), 'KJS', 'zgłoszony']);
-    for (let t = nextHour(); list.length < n; t += 3600e3) if (!S.entry || t !== planned()) list.push([when(t), 'KJS', 'wolny']);
-    return table(['Termin', 'Rajd', 'Status'], list);
+  // Lista KJS co godzinę. Sam zapis wystarcza: załoga jedzie z ustawieniami domyślnymi.
+  const upcoming = (n, onlyMine) => {
+    const rows = [];
+    const entryRow = () => [revealed() === 6 ? 'META' : started() ? 'na trasie' : timer(S.entry.start), `KJS #${S.done + 1} · ${when(planned())}`, zl(cost()), '<strong>Ty</strong>'];
+    if (S.entry) rows.push(entryRow());
+    if (!onlyMine) {
+      for (let t = nextHour(); rows.length < n; t += 3600e3) {
+        if (S.entry && t === planned()) continue;
+        rows.push([timer(t), `KJS · ${when(t)}`, zl(cost()), canEnter() ? btn('enter', t, 'Zapisz') : '—']);
+      }
+    }
+    if (!rows.length) return none(licensed() ? 'Prototyp kończy się na licencji A.' : 'Nie jesteś zapisany. Wybierz „Wszystkie” i zapisz się.');
+    return table(['Start za', 'Rajd', 'Koszt', 'Załoga'], rows);
   };
+  const upcomingPanel = () => panel('Nadchodzące rajdy', `<div class="btns">${btn('mine', 1, 'Twoje', mine)}${btn('mine', 0, 'Wszystkie', !mine)}</div>` + upcoming(5, mine), true, 'RAJDY');
+
+  const card = (who, big, lines, buttons) => `<div class="drv"><strong>${who}</strong><div class="clk">${big}</div>${lines.map((l) => `<small>${l}</small>`).join('')}<div class="btns">${buttons}</div></div>`;
+  function drivers() {
+    const defaults = btn('tab', 'ZAŁOGI', 'Ustawienia domyślne');
+    let big = '--:--:--', info = licensed() ? 'Licencja A zdobyta' : 'Brak zapisu', act = licensed() ? '' : btn('tab', 'RAJDY', 'Wybierz rajd');
+    if (S.entry) {
+      const n = revealed();
+      big = n === 6 ? 'META' : timer(started() ? stageAt(n) : S.entry.start);
+      info = n === 6 ? 'Zamknij meldunek' : started() ? `Do czasu z próby ${n + 1}` : `Do startu KJS #${S.done + 1}`;
+      act = n === 6 ? '' : btn('skip', 1, 'Przewiń (test)');
+    }
+    return `<div class="drivers">${card('TY', big, [info, `Auto od kolegi · ${pilotName() ? 'pilot: ' + (S.setup.pilot === 'none' ? 'brak' : 'kolega') : 'sam'}`], act + defaults)}<div class="drv off">ZABLOKOWANE</div><div class="drv off">ZABLOKOWANE</div></div>`;
+  }
+
+  function todo() {
+    const t = [];
+    if (S.entry && revealed() === 6) t.push(['PULPIT', 'Meldunek z mety czeka']);
+    if (!S.entry && canEnter()) t.push(['RAJDY', 'Nie jesteś zapisany na żaden rajd']);
+    if (!licensed() && !S.entry && S.money < cost()) t.push(['KASA', 'Za mało w kasie na start']);
+    if (S.done && !licensed()) t.push(['ZAŁOGI', 'Sprawdź ustawienia domyślne']);
+    return t.length ? t.map(([k, v]) => `<button class="line" data-act="tab" data-val="${k}">${v} ›</button>`).join('') : none(S.entry ? 'Zapisany. Sam zapis wystarczy.' : 'Nic pilnego.');
+  }
+  const lastResult = () => {
+    const l = S.log[S.log.length - 1];
+    if (!l) return none('Jeszcze nic nie przejechałeś.');
+    const end = l.stages && l.stages[l.stages.length - 1];
+    return `<div class="big">${l.place}/30</div><p>KJS #${S.log.length} · ${fmt(l.total)}</p>${end ? `<p><em>„${comment(end)}”</em></p>` : ''}`;
+  };
+  const stateInfo = () => kv([['Zespół', esc(S.team)], ['Kierowca', esc(S.name)], ['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%'], ['Najlepsze miejsce', best()]]);
+
+  // Rywale: te same boty, które jechały w Twoim ostatnim KJS.
+  function rivals() {
+    if (!S.done) {
+      const names = E.runBots(playerSeed(), S.seed).map((b) => [esc(b.name)]);
+      return panel('Rywale', table(['Kierowca'], names), true);
+    }
+    const bots = E.runBots((S.seed + (S.done - 1) * 7919 + 1) >>> 0, S.seed)
+      .map((b) => ({ name: b.name, total: b.times.reduce((a, t) => a + t, 0) })).sort((a, b) => a.total - b.total);
+    return panel(`Rywale: czasy z KJS #${S.done}`, table(['Kierowca', 'Czas'], bots.map((b) => [esc(b.name), fmt(b.total)])), true);
+  }
+
   const teamInfo = () => kv([['Nazwa', esc(S.team)], ['Baza', esc(S.city)], ['Ludzie', pilotName() ? 'Ty i kolega' : 'Ty'], ['Kilometry', num(S.km)], ['Licencja', licensed() ? 'A' : `${num(S.km)}/${LICENCE_KM} km`]]);
   const driverInfo = () => kv([['Kto', esc(S.name)], ['Wiek', esc(S.age)], ['Starty / mety', `${S.done} / ${S.done}`], ['Najlepsze miejsce', best()], ['Tempo', S.log.length ? perKm(S.log[S.log.length - 1]) : '—']]);
   const pilotInfo = () => pilotName() ? kv([['Kto', 'Kolega'], ['Opis trasy', E.unlocks(S.done).notes ? 'podstawowy' : 'brak'], ['W aucie', S.setup.pilot === 'none' ? 'nie' : 'tak']]) : locked(2);
@@ -165,22 +173,15 @@
   const moneyInfo = () => kv([['Kasa', `<strong>${zl(S.money)}</strong>`], ['Koszt startu', zl(cost())], ['Starty w kasie', Math.floor(S.money / cost())], ['Starty do licencji', licensed() ? 0 : Math.ceil((LICENCE_KM - S.km) / RALLY_KM)]]);
 
   const PAGES = {
-    BAZA: () => race() + week() + `<div class="grid">${[
-      panel('Zespół', teamInfo(), false, 'ZESPÓŁ'), panel('Kierowca', driverInfo(), false, 'KIEROWCA'),
-      panel('Pilot', pilotInfo(), false, 'PILOT'), panel('Auto', carInfo(), false, 'AUTO'),
-      panel('Finanse', moneyInfo(), false, 'FINANSE'), panel('Reputacja', locked(2), false, 'REPUTACJA'),
-      panel('Poprzednie wyniki', lastResults(5), false, 'WYNIKI'), panel('Nadchodzące starty', upcoming(4), false, 'RAJDY')
-    ].join('')}</div>` + row(panel('Skrzynka', mailbox()), licensed() ? '' : prep()),
-    SKRZYNKA: () => panel('Skrzynka', mailbox(), true),
-    KALENDARZ: () => week() + panel('Starty co godzinę', upcoming(12), true),
-    'ZESPÓŁ': () => row(panel('Zespół', teamInfo()), panel('Ludzie', table(['Kto', 'Rola'], [['Ty', 'kierowca, szef']].concat(pilotName() ? [['Kolega', 'pilot']] : []))), panel('Garaż i rozwój', locked(4))),
-    KIEROWCA: () => row(panel('Kierowca', driverInfo()), panel('Ostatnie przejazdy', S.log.length ? table(['Rajd', 'Tempo', 'Błędy'], [...S.log].reverse().map((l) => [`KJS #${S.log.indexOf(l) + 1}`, perKm(l), l.stages ? l.stages.filter((p) => p.err).length : '—'])) : none('Brak danych.')), panel('Cechy, SKILL, energia', locked(5))),
-    PILOT: () => row(panel('Pilot', pilotInfo()), panel('Umiejętności i rynek pilotów', locked(4))),
-    AUTO: () => row(panel('Auto', carInfo()), panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])), panel('Podzespoły i giełda', locked(5))) + (licensed() ? '' : prep()),
-    FINANSE: () => row(panel('Finanse', moneyInfo()), panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).map((x) => x.r))), panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)]).concat(S.damages ? [['po uszkodzeniach', zl(S.damages * E.DEFAULTS.damageExtra)]] : [], [['razem', zl(cost())]]))), panel('Kredyt i sponsorzy', locked(3))),
-    RAJDY: () => race() + week() + row(panel('Nadchodzące starty', upcoming(12)), panel('Itinerer KJS', table(['PR', 'km', 'Typ'], E.STAGES.map((s, i) => [i + 1, num(s.km), s.typ])))) + (licensed() ? '' : prep()),
-    WYNIKI: () => panel('Wszystkie starty', S.log.length ? table(['Rajd', 'Miejsce', 'Czas', 'Kary', 'Agresja', 'Bar'], [...S.log].reverse().map((l) => [`KJS #${S.log.indexOf(l) + 1}`, l.place + '/30', fmt(l.total), l.stages ? l.stages.reduce((a, p) => a + (p.err ? p.err.sec : 0), 0) + ' s' : '—', l.aggr, num(l.pressure)])) : none('Jeszcze nic nie przejechałeś.'), true),
-    REPUTACJA: () => row(panel('Reputacja i sponsorzy', locked(4)))
+    PULPIT: () => drivers() + race() + (S.entry && !started() ? prep('Przed startem (możesz nic nie zmieniać)') : '') + upcomingPanel() + `<div class="grid">${
+      panel('Do zrobienia', todo())}${panel('Stan zespołu', stateInfo(), false, 'ZAŁOGI')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
+    RAJDY: () => race() + row(panel('Wszystkie rajdy', upcoming(24, false)), panel('Itinerer KJS', table(['PR', 'km', 'Typ'], E.STAGES.map((s, i) => [i + 1, num(s.km), s.typ])))),
+    'ZAŁOGI': () => row(panel('Kierowca', driverInfo()), panel('Pilot', pilotInfo()), panel('Cechy, SKILL, energia', locked(3))) + (licensed() ? '' : prep('Ustawienia domyślne')),
+    SERWIS: () => row(panel('Auto', carInfo()), panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])), panel('Naprawy i podzespoły', locked(3))),
+    'GIEŁDA': () => row(panel('Auta', locked(3)), panel('Piloci i mechanicy', locked(3))),
+    KASA: () => row(panel('Finanse', moneyInfo()), panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).map((x) => x.r))), panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)]).concat(S.damages ? [['po uszkodzeniach', zl(S.damages * E.DEFAULTS.damageExtra)]] : [], [['razem', zl(cost())]]))), panel('Kredyt i sponsorzy', locked(3))),
+    'TABLICA WYNIKÓW': () => panel('Twoje starty', S.log.length ? table(['Rajd', 'Miejsce', 'Czas', 'Kary', 'Agresja', 'Bar'], [...S.log].reverse().map((l) => [`KJS #${S.log.indexOf(l) + 1}`, l.place + '/30', fmt(l.total), l.stages ? l.stages.reduce((a, p) => a + (p.err ? p.err.sec : 0), 0) + ' s' : '—', l.aggr, num(l.pressure)])) : none('Jeszcze nic nie przejechałeś.'), true) + panel('Inne ligi', locked(2), true),
+    RYWALE: () => rivals()
   };
 
   function creation() {
@@ -201,32 +202,32 @@
       setup: { tyre: 'summer', pressure: 2.2, aggr: 5, pilot: 'none' },
       entry: null, log: [], ledger: [{ what: 'oszczędności życia', sum: 10000 }]
     });
-    tab = 'BAZA';
+    tab = 'PULPIT';
     save();
   }
 
   function render() {
     if (!S) { app.innerHTML = creation(); view = 'new'; return; }
     view = `${started()}${revealed()}|${nextHour()}`;
-    const next = S.entry ? `Twój start: ${when(planned())}` : licensed() ? 'Licencja A' : 'Brak zgłoszenia';
+    const stat = (label, val, extra = '') => `<div class="stat"><small>${label}</small><strong>${val}</strong>${extra}</div>`;
+    const pct = Math.min(100, S.km / LICENCE_KM * 100);
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
-      ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}${locked(2)}
+      ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
       <button data-act="reset">Od nowa</button></nav>
-      <div class="page"><header><strong>${when(Date.now())}</strong><span>Kasa <strong>${zl(S.money)}</strong></span><span>Km <strong>${num(S.km)}/${LICENCE_KM}</strong></span><span class="next">${next}</span></header>
+      <div class="page"><header>${stat('KASA', zl(S.money))}${stat('REPUTACJA', licensed() ? '0' : 'ZABLOKOWANE')}${stat('KM OGÓŁEM', num(S.km))}
+      ${stat(licensed() ? 'LICENCJA A' : 'DO LICENCJI', `${num(S.km)} / ${LICENCE_KM} km`, `<span class="bar"><span style="width:${pct}%"></span></span>`)}
+      <div class="watch"><div class="clk" id="clock">${clockNow()}</div><small>${dayName(Date.now())}</small></div></header>
       <main>${PAGES[tab]()}</main></div></div>`;
   }
 
-  function enter() {
-    if (!canEnter()) return;
-    const sel = document.getElementById('hour');
-    const start = sel ? Number(sel.value) : nextHour();
-    if (start < Date.now()) return;
+  function enter(start) {
+    if (!canEnter() || !(start >= Date.now())) return;
     const setup = Object.assign({}, S.setup, { tyreState: S.tyres[S.setup.tyre] });
     if (setup.pilot === 'friend' && E.unlocks(S.done).notes) setup.pilot = 'notes';
     S.money -= cost();
     S.ledger.push({ what: `KJS #${S.done + 1}: start`, sum: -cost() });
     S.entry = { start, at: start, setup };
-    delete S.plan[dayKey(start)];
+    mine = true;
   }
 
   function finishRally() {
@@ -238,19 +239,15 @@
     S.km += RALLY_KM;
     S.done += 1;
     S.entry = null;
-    mail = 0;
   }
 
   app.addEventListener('submit', (e) => { e.preventDefault(); newGame(e.target); render(); });
-  app.addEventListener('change', (e) => { if (e.target.id === 'hour') hour = Number(e.target.value); });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b || !S) return;
     const { act, val } = b.dataset;
     if (act === 'tab') { tab = val; window.scrollTo(0, 0); }
-    if (act === 'day') { day = Number(val); hour = null; }
-    if (act === 'mail') mail = Number(val);
-    if (act === 'plan') S.plan[dayKey(dayStart(day))] = val;
+    if (act === 'mine') mine = val === '1';
     if (['tyre', 'aggr', 'press', 'pilot'].includes(act) && !started()) {
       const set = S.entry ? S.entry.setup : S.setup;
       if (act === 'tyre') set.tyre = val;
@@ -260,7 +257,7 @@
       set.tyreState = S.tyres[set.tyre];
       if (S.entry) S.setup = Object.assign({}, set);
     }
-    if (act === 'enter') enter();
+    if (act === 'enter') enter(Number(val));
     if (act === 'skip' && S.entry) {
       const n = revealed();
       if (n < 6) S.entry.start -= stageAt(n) - Date.now();
@@ -275,6 +272,13 @@
     render();
   });
 
-  setInterval(() => { if (S && `${started()}${revealed()}|${nextHour()}` !== view) render(); }, 1000);
+  setInterval(() => {
+    if (!S) return;
+    if (`${started()}${revealed()}|${nextHour()}` !== view) return render();
+    // Sekundy zmieniamy w miejscu, bez przerysowania całej strony.
+    app.querySelectorAll('[data-until]').forEach((el) => { el.textContent = left(Number(el.dataset.until)); });
+    const c = document.getElementById('clock');
+    if (c) c.textContent = clockNow();
+  }, 1000);
   render();
 })();
