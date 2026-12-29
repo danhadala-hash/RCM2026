@@ -109,6 +109,7 @@ input[type=search]{max-width:420px}
 .skill.bad b,.skill.bad .bar span{color:var(--muted)}
 .skill .bar span{background:var(--muted)}
 .skill.good .bar span{background:var(--accent)}
+.cells.three{grid-template-columns:repeat(3,1fr);margin:6px 0}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}
