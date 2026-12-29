@@ -28,6 +28,8 @@
     { key: 'h16', name: 'Hatchback 1.6 Sport', klasa: 'N2', rok: 2007, odo: 121000, price: 12000, factor: -0.01 },
     { key: 'c20', name: 'Coupé 2.0', klasa: 'N3', rok: 2009, odo: 87000, price: 18000, factor: -0.025 }
   ];
+  // Kolega: amator, nigdy nie jechał w rajdzie.
+  const FRIEND = { first: 'Tomek', last: 'Nowicki' }, FRIEND_NAME = `${FRIEND.first} ${FRIEND.last}`;
   const PILOTS = ['Anna Wilczek', 'Marek Sowiński', 'Kuba Lis'];
 
   let S;
@@ -210,7 +212,7 @@
     const press = u.pressure ? `<div class="btns">${b('press', -1, '−')}<span class="value">${num(s.pressure)} bar</span>${b('press', 1, '+')}</div>` : locked();
     let pilot = locked();
     if (i === 0 && licensed(0)) pilot = none(S.pilot ? `${esc(S.pilot)}, pełny opis trasy` : 'Wybierz pilota na Pulpicie.');
-    else if (i === 0 && u.friend) pilot = `<div class="btns">${b('pilot', 'none', 'Bez pilota', s.pilot === 'none')}${u.notes ? b('pilot', 'notes', 'Kolega z opisem', s.pilot === 'notes') : b('pilot', 'friend', 'Kolega', s.pilot === 'friend')}</div>`;
+    else if (i === 0 && u.friend) pilot = `<div class="btns">${b('pilot', 'none', 'Bez pilota', s.pilot === 'none')}${u.notes ? b('pilot', 'notes', `${FRIEND_NAME} z opisem`, s.pilot === 'notes') : b('pilot', 'friend', FRIEND_NAME, s.pilot === 'friend')}</div>`;
     const aggr = Array.from({ length: u.maxAggr }, (_, k) => b('aggr', k + 1, k + 1, s.aggr === k + 1)).join('');
     return panel(title, `<strong>Opony</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}<strong>Pilot</strong>${pilot}
       <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk(s.aggr)}.</p>`, true);
@@ -327,10 +329,10 @@
       else add('SYSTEM', 'Organizator', `Kierowca ${name}, przygotuj się do rajdu: ${e.name}, ${when(e.at)}.`);
     });
     if (licensed(0) && !S.loan) add('SYSTEM', 'Bank', `Kierowca ${drv(0).name}: wniosek o kredyt ${zl(LOAN)} czeka. Auta stoją na giełdzie.`);
-    if (licensed(0) && S.drivers.length < 2) add('SMS', 'Kolega', `${drv(0).name}, złapałem bakcyla. Wpisz mnie do zespołu.`);
+    if (licensed(0) && S.drivers.length < 2) add('SMS', FRIEND_NAME, `${drv(0).name}, złapałem bakcyla. Wpisz mnie do zespołu.`);
     const last = S.log[S.log.length - 1];
     if (last) add('SMS', 'Mama', last.place <= 10 ? `Kierowca ${drv(last.driver).name}, tata widział wyniki. Udaje, że go to nie rusza.` : `Kierowca ${drv(last.driver).name}, cały jesteś? To dobrze. Zjedz coś.`);
-    if (!licensed(0)) add('SMS', 'Kolega', S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
+    if (!licensed(0)) add('SMS', FRIEND_NAME, S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
     else add('FABUŁA', 'Garaż', `Kierowca ${drv(0).name} ma licencję A. Rajdy wciągnęły na dobre.`);
     add('FABUŁA', 'Dzień 1', `10 000 zł oszczędności, pożyczone auto i jedno marzenie. Kierowca ${drv(0).name} zaczyna.`);
     return m.map((x) => `<div class="note"><small>${x.tag} · ${x.from}</small><p>${esc(x.text)}</p></div>`).join('');
@@ -366,8 +368,8 @@
   function milestones() {
     if (!licensed(0)) return '';
     let out = '';
-    if (S.drivers.length < 2) out += panel('Nowy kierowca w zespole', `<p>Kolega złapał bakcyla i chce startować. Wypełnij jego kartę.</p><form id="driver2">
-      <label>Imię<input name="first" required maxlength="20"></label><label>Nazwisko<input name="last" required maxlength="30"></label>
+    if (S.drivers.length < 2) out += panel('Nowy kierowca w zespole', `<p>${FRIEND_NAME} łapie bakcyla i chce startować za kierownicą. Wypełnij kartę.</p><form id="driver2">
+      <label>Imię<input name="first" required maxlength="20" value="${FRIEND.first}"></label><label>Nazwisko<input name="last" required maxlength="30" value="${FRIEND.last}"></label>
       <label>Miasto<select name="city"><option>Kraków</option><option>Warszawa</option><option>Wrocław</option></select></label>
       <label>Wiek<input name="age" type="number" min="18" max="70" value="24" required></label><button class="main">DODAJ KIEROWCĘ</button></form>`, true);
     if (!S.pilot) out += panel('Nagroda za licencję: pilot', `<p>Wybierz pilota dla: ${kierowca(0)}.</p><div class="btns">${PILOTS.map((p) => btn('hire', p, p)).join('')}</div>`, true);
@@ -391,8 +393,8 @@
         stat('REPUTACJA', 0) + stat('STARTY', d.done) + stat('KM', num(d.km)) + stat('NAJLEPSZE', own.length ? Math.min(...own.map((l) => l.place)) + '/30' : '—') + stat('WIEK', esc(d.age)) + stat('SKILL', licensed(i) ? '—' : '🔒'),
         (licensed(i) ? '' : `<small>Do licencji A</small>${bar(d.km / LICENCE_KM * 100)}`) + `<div class="btns">${btn('defaults', i, 'Ustawienia domyślne', who === i)}</div>`);
     }).join('');
-    const friend = !licensed(0) && E.unlocks(drv(0).done).friend ? card('PILOT', 'Kolega', 'AMATOR', stat('OPIS TRASY', E.unlocks(drv(0).done).notes ? 'podstawowy' : 'brak')) : '';
-    const pilot = S.pilot ? card('PILOT', esc(S.pilot), 'PILOT', stat('OPIS TRASY', 'pełny') + stat('JEDZIE Z', esc(drv(0).name))) : friend;
+    const friend = !licensed(0) && E.unlocks(drv(0).done).friend ? card('PILOT', FRIEND_NAME, 'AMATOR', stat('REPUTACJA', 0) + stat('STARTY', S.log.filter((l) => l.driver === 0 && l.crewPilot === 'friend').length) + stat('OPIS TRASY', E.unlocks(drv(0).done).notes ? 'podstawowy' : 'brak')) : '';
+    const pilot = S.pilot ? card('PILOT', esc(S.pilot), 'PILOT', stat('REPUTACJA', 0) + stat('OPIS TRASY', 'pełny') + stat('JEDZIE Z', esc(drv(0).name))) : friend;
     return `<div class="team">${group('Kierowcy', drivers + empty(3 - S.drivers.length))}${group('Piloci', pilot + empty(pilot ? 2 : 3))}${group('Mechanicy', empty(3))}${group('Inżynierowie', empty(2))}</div>` +
       strategy(`Ustawienia domyślne: ${kierowca(who)}`, who, null);
   }
@@ -465,6 +467,13 @@
   }
 
   const viewKey = () => S.entries.map((e) => `${started(e)}${revealed(e)}`).join() + '|' + Math.floor(Date.now() / (15 * MIN));
+  function nextStarts() {
+    const items = S.entries.slice().sort((a, b) => a.start - b.start).map((e) => {
+      const state = finished(e) ? 'META' : started(e) ? `na trasie, po próbie ${revealed(e)}` : timer(e.start);
+      return `<button class="link" data-act="rally" data-val="${e.type}@${e.at}">${esc(drv(e.driver).name)} · ${esc(e.name)} · <strong>${state}</strong></button>`;
+    }).join('');
+    return `<div class="stat next"><small>Następne starty</small>${items || '<strong>brak zgłoszeń</strong>'}</div>`;
+  }
   function render() {
     if (!S) { app.innerHTML = creation(); view = 'new'; return; }
     view = viewKey();
@@ -474,7 +483,7 @@
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
       ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
       <button data-act="reset">Od nowa</button></nav>
-      <div class="page"><header class="top">${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}${lic}</header>
+      <div class="page"><header class="top">${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}${lic}${nextStarts()}</header>
       <main>${PAGES[tab]()}</main></div></div>`;
   }
 
@@ -496,7 +505,7 @@
     const me = run(e), total = TYPES[e.type].stages.length, d = drv(i), car = carById(e.car);
     const all = general(me, fieldOf(e), total, d.name), place = placeIn(all);
     const km = TYPES[e.type].stages.reduce((a, s) => a + s.km, 0);
-    S.log.push({ driver: i, type: e.type, car: e.car, tyre: e.setup.tyre, name: e.name, seed: (e.seed) >>> 0, at: e.at, place, total: all[place - 1].total, aggr: e.setup.aggr, pressure: e.setup.pressure, stages: me.map((p) => ({ time: p.time, err: p.err, tyreState: p.tyreState, aggr: p.aggr })) });
+    S.log.push({ driver: i, type: e.type, car: e.car, tyre: e.setup.tyre, crewPilot: e.setup.pilot === 'none' ? 'none' : i === 0 && !S.pilot ? 'friend' : 'pro', name: e.name, seed: (e.seed) >>> 0, at: e.at, place, total: all[place - 1].total, aggr: e.setup.aggr, pressure: e.setup.pressure, stages: me.map((p) => ({ time: p.time, err: p.err, tyreState: p.tyreState, aggr: p.aggr })) });
     if (car) {
       car.tyres[e.setup.tyre] = me[total - 1].tyreState;
       car.damages += me.filter((p) => p.err && p.err.type === 'uszkodzenie').length;
