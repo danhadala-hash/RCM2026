@@ -1,9 +1,7 @@
 // Silnik KJS wg dokumentu „10. Serce gry”. Bez DOM, deterministyczny: seed + ustawienia = wynik.
 (function (root) {
-  const STAGES = [
-    { km: 1.6, typ: 'ciasna, plac' }, { km: 1.9, typ: 'mieszana, łaty' }, { km: 1.5, typ: 'ciasna, kostka' },
-    { km: 2.0, typ: 'nawroty' }, { km: 1.4, typ: 'szybka' }, { km: 1.8, typ: 'mieszana, piach' }
-  ];
+  // W KJS wszystkie próby jadą po tej samej trasie.
+  const STAGES = Array.from({ length: 6 }, () => ({ km: 1.7, typ: 'plac' }));
   const DEFAULTS = { pace: 60, baseCost: 1000, damageExtra: 100 };
   const IDEAL = { summer: 2.0, winter: 2.3 };
   const ERR = [2, 3, 4, 6, 8, 12, 16, 22, 32, 45, 55, 65, 74, 82, 90]; // %, agresja 1..15
