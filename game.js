@@ -6,11 +6,11 @@
   const LICENCE_KM = 60;
   const RALLY_KM = E.STAGES.reduce((a, s) => a + s.km, 0);
   const ITEMS = [['wpisowe', 300], ['wynajem auta', 400], ['paliwo', 100], ['opony', 100], ['dojazd', 100]];
-  const TABS = ['PULPIT', 'ZESPÓŁ', 'RAJDY', 'LICENCJE', 'SERWIS', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
+  const TABS = ['PULPIT', 'ZESPÓŁ', 'RAJDY', 'LICENCJE', 'SAMOCHODY', 'GIEŁDA', 'KASA', 'TABLICA WYNIKÓW', 'RYWALE'];
   const app = document.getElementById('app');
 
   let S = load();
-  let tab = 'PULPIT', mine = true, view = '', stageSel = null, resultSel = null, rallySel = null;
+  let tab = 'PULPIT', mine = true, view = '', stageSel = null, resultSel = null, rallySel = null, carSel = null;
 
   function load() {
     try { return migrate(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
@@ -325,12 +325,30 @@
     return panel('Zespół: ' + esc(S.team), `<table class="sheet"><tr class="letters"><th></th>${letters}</tr><tr class="head"><th>1</th>${cols.map((c) => `<td>${c}</td>`).join('')}</tr>${body}</table>`, true);
   }
 
+  // Klasa i rok to na razie dane przykładowe.
+  function cars() {
+    const car = { name: 'Auto od kolegi', klasa: 'KJS (drogowe)', rok: 2003, odo: Math.round(182430 + S.km).toLocaleString('pl-PL') + ' km' };
+    if (carSel == null) {
+      const cols = ['Auto', 'Klasa', 'Rok', 'Przebieg', 'Własność'];
+      const letters = cols.map((_, i) => `<th>${String.fromCharCode(65 + i)}</th>`).join('');
+      const closed = [3, 4, 5].map((n) => `<tr class="off"><th>${n}</th><td colspan="${cols.length}">ZABLOKOWANE</td></tr>`).join('');
+      return panel('Samochody', `<table class="sheet"><tr class="letters"><th></th>${letters}</tr><tr class="head"><th>1</th>${cols.map((c) => `<td>${c}</td>`).join('')}</tr>
+        <tr><th>2</th><td><button class="link" data-act="car" data-val="0">${car.name} ›</button></td><td>${car.klasa}</td><td>${car.rok}</td><td>${car.odo}</td><td>wynajęte od kolegi</td></tr>${closed}</table>`, true);
+    }
+    const starts = S.log.map((l, i) => [`KJS #${i + 1}`, l.place + '/30', fmt(l.total)]).reverse();
+    return '<div class="col"><button data-act="car" data-val="">‹ Wszystkie samochody</button></div>' + row(
+      panel(car.name, kv([['Klasa', car.klasa], ['Rok', car.rok], ['Przebieg', car.odo], ['Własność', 'wynajęte od kolegi'], ['Wynajem na start', zl(ITEMS[1][1])], ['Koszt startu razem', zl(cost())], ['Uszkodzenia dotąd', S.damages]])),
+      panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])),
+      panel('Silnik, zawieszenie, hamulce', locked(3)),
+      panel('Starty tym autem', starts.length ? table(['Rajd', 'Miejsce', 'Czas'], starts) : none('Jeszcze nic nie przejechane.')));
+  }
+
   const PAGES = {
     PULPIT: () => drivers() + (S.entry && !started() ? prep('Strategia na start (możesz nic nie zmieniać)') : '') + upcomingPanel() + `<div class="grid">${
       panel('Stan zespołu', stateInfo(), false, 'ZESPÓŁ')}${panel('Ostatni wynik', lastResult(), false, 'TABLICA WYNIKÓW')}</div>`,
     RAJDY: () => rallyPage(),
     'ZESPÓŁ': () => sheet() + (licensed() ? '' : prep('Ustawienia domyślne')),
-    SERWIS: () => row(panel('Auto', carInfo()), panel('Opony drogowe', table(['Komplet', 'Stan'], [['Letnie', num(S.tyres.summer) + '%'], ['Zimowe', num(S.tyres.winter) + '%']])), panel('Naprawy i podzespoły', locked(3))),
+    SAMOCHODY: () => cars(),
     'GIEŁDA': () => row(panel('Auta', locked(3)), panel('Piloci i mechanicy', locked(3))),
     KASA: () => row(panel('Finanse', moneyInfo()), panel('Księga', table(['Za co', 'Kwota', 'Saldo'], S.ledger.reduce((a, l) => { const saldo = (a.length ? a[a.length - 1].saldo : 0) + l.sum; a.push({ saldo, r: [esc(l.what), zl(l.sum), zl(saldo)] }); return a; }, []).map((x) => x.r))), panel('Koszt startu', table(['Pozycja', 'Kwota'], ITEMS.map(([a, b]) => [a, zl(b)]).concat(S.damages ? [['po uszkodzeniach', zl(S.damages * E.DEFAULTS.damageExtra)]] : [], [['razem', zl(cost())]]))), panel('Kredyt i sponsorzy', locked(3))),
     LICENCJE: () => licences(),
@@ -403,7 +421,8 @@
     if (act === 'tab') { tab = val; window.scrollTo(0, 0); }
     if (act === 'mine') mine = val === '1';
     if (act === 'rally') { rallySel = val || null; stageSel = null; tab = 'RAJDY'; window.scrollTo(0, 0); }
-    if (act === 'tab') rallySel = null;
+    if (act === 'tab') { rallySel = null; carSel = null; }
+    if (act === 'car') { carSel = val === '' ? null : Number(val); window.scrollTo(0, 0); }
     if (act === 'stage') stageSel = Number(val);
     if (act === 'result') { resultSel = Number(val); stageSel = null; }
     if (act === 'skip' || act === 'close' || act === 'enter' || act === 'tab') stageSel = null;
