@@ -14,7 +14,7 @@
   // Auta zespołu: id -> [klasa w KJS, klasa w cyklach]
   const OWN = { rent: ['K2', 'N2'], rentk1: ['K1', 'A5'], rentcivic: ['K2', 'N2'], h14: ['K1', 'A5'], h16: ['K2', 'N2'], c20: ['K3', 'N3'] };
 
-  const official = (type) => type === 'A' || type === 'B';
+  const official = (type) => type !== 'KJS' && type !== 'SKJS';
   const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];
 
   function field(type, seed) {
@@ -117,6 +117,6 @@
     return s;
   }
 
-  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES };
+  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile, botVehicle, ENGINES, official };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);
