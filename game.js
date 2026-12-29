@@ -30,12 +30,8 @@
   ];
   const PILOTS = ['Anna Wilczek', 'Marek Sowiński', 'Kuba Lis'];
 
-  const THEMES = [['grafit', 'Grafit'], ['granat', 'Granat'], ['papier', 'Papier']];
-  let theme = 'grafit';
-  try { theme = localStorage.getItem('rmc-theme') || theme; } catch (e) { /* brak zapisu */ }
-  document.documentElement.dataset.theme = theme;
   let S;
-  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, who = 0, filter = 'ALL';
+  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, who = 0, filter = 'ALL', chartOs = 'gap', chartGen = 'place';
 
   // ---- czas, formaty
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -152,26 +148,31 @@
   // ---- klasyfikacje i telemetria
   const gap = (sec) => '+' + (sec < 59.95 ? num(sec) : fmt(sec));
   const classTable = (rows) => `<table><tr><th>M</th><th>Kierowca</th><th>Czas / strata</th></tr>${rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(x.name)}</td><td>${i ? gap(x.total - rows[0].total) : fmt(x.total)}</td></tr>`).join('')}</table>`;
-  function chart(title, values, label, max, sel) {
+  function chart(title, values, label, max, sel, act, mode) {
     const n = values.length || 1, slots = Math.max(6, n), step = 320 / slots;
     const bars = values.map((v, i) => { const h = Math.max(2, v / (max || 1) * 90); return `<rect x="${i * step + 6}" y="${110 - h}" width="${step - 12}" height="${h}" fill="${sel === i ? '#ffb000' : '#5fd38d'}"/><text x="${i * step + step / 2}" y="${104 - h}">${label(v)}</text><text x="${i * step + step / 2}" y="125">P${i + 1}</text>`; }).join('');
-    return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 320 130" role="img" aria-label="${title}">${[20, 50, 80, 110].map((y) => `<line x1="0" x2="320" y1="${y}" y2="${y}"/>`).join('')}${bars}</svg></figure>`;
+    return `<figure><figcaption><span>${title}</span><span>${btn(act, 'place', 'Miejsce', mode === 'place')}${btn(act, 'gap', 'Strata [s]', mode === 'gap')}</span></figcaption><svg viewBox="0 0 320 130" role="img" aria-label="${title}">${[20, 50, 80, 110].map((y) => `<line x1="0" x2="320" y1="${y}" y2="${y}"/>`).join('')}${bars}</svg></figure>`;
   }
   function telemetry(type, me, bots, n, i, name) {
     const st = TYPES[type].stages[i], p = me[i], rows = stageRows(me, bots, i, name), place = placeIn(rows);
     const cell = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
-    const gaps = [], places = [];
-    for (let k = 0; k < n; k++) { gaps.push(me[k].time - stageRows(me, bots, k, name)[0].total); places.push(placeIn(general(me, bots, k + 1, name))); }
+    // Na wykresie miejsc wyższy słupek to lepsze miejsce.
+    const graph = (title, lists, mode, act) => {
+      const places = lists.map(placeIn), gaps = lists.map((l) => l.find((x) => x.me).total - l[0].total);
+      return mode === 'place' ? chart(title, places.map((x) => 31 - x), (v) => 31 - v, 30, i, act, mode) : chart(title, gaps, num, Math.max(1, ...gaps), i, act, mode);
+    };
+    const done = Array.from({ length: n }, (_, k) => k);
     return `<div class="tele"><div class="tele-head"><span>TELEMETRIA · PRÓBA ${i + 1} · ${num(st.km)} km</span><span>${esc(name)}</span></div>
-      <div class="cells">${cell('CZAS', fmt(p.time))}${cell('MSC OS', place + '/30')}${cell('STRATA', place === 1 ? '0,0' : gap(p.time - rows[0].total))}${cell('ŚR. PRĘDKOŚĆ', num(st.km / p.time * 3600) + ' km/h')}${cell('KARA', p.err ? '+' + p.err.sec + ' s' : '0 s')}${p.tyreState != null ? cell('OPONY', num(p.tyreState) + '%') : ''}${cell('MSC GEN', placeIn(general(me, bots, i + 1, name)) + '/30')}</div>
-      <div class="charts">${chart('STRATA DO LIDERA PRÓBY [s]', gaps, num, Math.max(1, ...gaps), i)}${chart('MIEJSCE W GENERALCE', places.map((x) => 31 - x), (v) => 31 - v, 30, i)}</div>
+      <div class="cells">${cell('CZAS', fmt(p.time))}${cell('MSC OS', place + '/30')}${cell('STRATA', place === 1 ? '0,0' : gap(p.time - rows[0].total))}${cell('ŚR. PRĘDKOŚĆ', num(st.km / p.time * 3600) + ' km/h')}${cell('KARA', p.err ? '+' + p.err.sec + ' s' : '0 s')}${p.aggr ? cell('NASTAWIENIE', p.aggr) : ''}${p.tyreState != null ? cell('OPONY', num(p.tyreState) + '%') : ''}${cell('MSC GEN', placeIn(general(me, bots, i + 1, name)) + '/30')}</div>
+      <div class="charts">${graph('PRÓBY', done.map((k) => stageRows(me, bots, k, name)), chartOs, 'chartOs')}${graph('GENERALKA', done.map((k) => general(me, bots, k + 1, name)), chartGen, 'chartGen')}</div>
       <p class="radio">RADIO: „${comment(p)}”</p></div>`;
   }
-  function stagesView(type, me, bots, n, name, timeOf) {
+  function stagesView(type, me, bots, n, name, timeOf, side = '') {
     const i = Math.min(stageSel != null ? stageSel : Math.max(0, n - 1), TYPES[type].stages.length - 1);
     const tabs = `<div class="btns">${TYPES[type].stages.map((_, k) => btn('stage', k, `Próba ${k + 1}`, k === i)).join('')}</div>`;
-    if (i >= n) return tabs + none(`Próba ${i + 1}: czasy o ${hhmm(timeOf(i))}.`);
-    return tabs + (me ? telemetry(type, me, bots, n, i, name) : '') + `<div class="classes"><div><h3>Klasyfikacja odcinka</h3>${classTable(stageRows(me, bots, i, name))}</div>
+    const beside = (main) => side ? `<div class="beside"><div>${main}</div>${side}</div>` : main;
+    if (i >= n) return tabs + beside(none(`Próba ${i + 1}: czasy o ${hhmm(timeOf(i))}.`));
+    return tabs + beside(me ? telemetry(type, me, bots, n, i, name) : '') + `<div class="classes"><div><h3>Klasyfikacja odcinka</h3>${classTable(stageRows(me, bots, i, name))}</div>
       <div><h3>Generalna po próbie ${i + 1}</h3>${classTable(general(me, bots, i + 1, name))}</div></div>`;
   }
 
@@ -187,9 +188,18 @@
     if (i === 0 && licensed(0)) pilot = none(S.pilot ? `${esc(S.pilot)}, pełny opis trasy` : 'Wybierz pilota na Pulpicie.');
     else if (i === 0 && u.friend) pilot = `<div class="btns">${b('pilot', 'none', 'Bez pilota', s.pilot === 'none')}${u.notes ? b('pilot', 'notes', 'Kolega z opisem', s.pilot === 'notes') : b('pilot', 'friend', 'Kolega', s.pilot === 'friend')}</div>`;
     const aggr = Array.from({ length: u.maxAggr }, (_, k) => b('aggr', k + 1, k + 1, s.aggr === k + 1)).join('');
-    const risk = s.aggr <= 3 ? 'niskie' : s.aggr <= 6 ? 'umiarkowane' : s.aggr <= 8 ? 'duże' : 'bardzo duże';
     return panel(title, `<strong>Opony</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}<strong>Pilot</strong>${pilot}
-      <strong>Agresja</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk}.</p>`, true);
+      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk(s.aggr)}.</p>`, true);
+  }
+
+  // ---- nastawienie między próbami
+  const risk = (a) => a <= 3 ? 'niskie' : a <= 6 ? 'umiarkowane' : a <= 8 ? 'duże' : 'bardzo duże';
+  function attitude(e, me, n) {
+    const max = E.unlocks(licensed(e.driver) ? 9 : drv(e.driver).done).maxAggr, now = me[n].aggr;
+    const buttons = Array.from({ length: max }, (_, k) => btn('attitude', `${e.driver}|${k + 1}`, k + 1, now === k + 1)).join('');
+    return `<aside class="strategy"><h3>Strategia · od próby ${n + 1}</h3><small>NASTAWIENIE</small><div class="btns">${buttons}</div>
+      <p>Opony −${num(E.wearPer10(now))}% na 10 km. Ryzyko ${risk(now)}.</p>
+      ${table(['Próba', 'Nastawienie'], me.map((p, k) => [k + 1, k < n ? p.aggr : `<strong>${p.aggr}</strong> (plan)`]))}</aside>`;
   }
 
   // ---- rajd na żywo
@@ -202,7 +212,7 @@
     } else {
       head = `<p><strong>${n ? 'Po próbie ' + n : 'Start ' + when(e.at)}.</strong> ${kierowca(e.driver)}. Następny czas o ${hhmm(stageAt(e, n))}.</p><button data-act="skip" data-val="${e.driver}">PRZEWIŃ (test)</button>`;
     }
-    return panel(`${c.label} · ${esc(e.name)}`, head + stagesView(e.type, me, bots, n, name, (i) => stageAt(e, i)), true);
+    return panel(`${c.label} · ${esc(e.name)}`, head + stagesView(e.type, me, bots, n, name, (i) => stageAt(e, i), started(e) && n < total ? attitude(e, me, n) : ''), true);
   }
 
   // ---- lista rajdów
@@ -297,7 +307,7 @@
       else if (finished(e)) inner = line('rally', e.type + '@' + e.at, '○ Meldunek z mety czeka');
       else {
         const car = carById(e.car), s = e.setup;
-        inner = line('rally', e.type + '@' + e.at, `✓ ${esc(e.name)}`) + line('rally', e.type + '@' + e.at, `✓ Opony ${s.tyre === 'summer' ? 'letnie' : 'zimowe'} ${car ? num(car.tyres[s.tyre]) + '%' : ''} · agresja ${s.aggr}`);
+        inner = line('rally', e.type + '@' + e.at, `✓ ${esc(e.name)}`) + line('rally', e.type + '@' + e.at, `✓ Opony ${s.tyre === 'summer' ? 'letnie' : 'zimowe'} ${car ? num(car.tyres[s.tyre]) + '%' : ''} · nastawienie ${s.aggr}`);
       }
       return `<small class="who">${kierowca(i)}</small>${inner}`;
     }).join('');
@@ -427,8 +437,7 @@
     const lic = next < 0 ? stat('LICENCJA A', 'zdobyta') : stat(`DO LICENCJI A · ${esc(drv(next).name)}`, `${num(drv(next).km)} / ${LICENCE_KM} km`, bar(drv(next).km / LICENCE_KM * 100));
     app.innerHTML = `<div class="layout"><nav aria-label="Zakładki"><div class="brand">RMC<small>${esc(S.team)}</small></div>
       ${TABS.map((t) => `<button data-act="tab" data-val="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}
-      <button data-act="reset">Od nowa</button>
-      <div class="themes"><small>Kolory</small>${THEMES.map(([k, v]) => btn('theme', k, v, theme === k)).join('')}</div></nav>
+      <button data-act="reset">Od nowa</button></nav>
       <div class="page"><header class="top">${stat('KASA', zl(S.money))}${stat('REPUTACJA', '0')}${lic}</header>
       <main>${PAGES[tab]()}</main></div></div>`;
   }
@@ -451,7 +460,7 @@
     const me = run(e), total = TYPES[e.type].stages.length, d = drv(i), car = carById(e.car);
     const all = general(me, fieldOf(e), total, d.name), place = placeIn(all);
     const km = TYPES[e.type].stages.reduce((a, s) => a + s.km, 0);
-    S.log.push({ driver: i, type: e.type, car: e.car, name: e.name, seed: (e.seed) >>> 0, at: e.at, place, total: all[place - 1].total, aggr: e.setup.aggr, pressure: e.setup.pressure, stages: me.map((p) => ({ time: p.time, err: p.err, tyreState: p.tyreState })) });
+    S.log.push({ driver: i, type: e.type, car: e.car, name: e.name, seed: (e.seed) >>> 0, at: e.at, place, total: all[place - 1].total, aggr: e.setup.aggr, pressure: e.setup.pressure, stages: me.map((p) => ({ time: p.time, err: p.err, tyreState: p.tyreState, aggr: p.aggr })) });
     if (car) {
       car.tyres[e.setup.tyre] = me[total - 1].tyreState;
       car.damages += me.filter((p) => p.err && p.err.type === 'uszkodzenie').length;
@@ -479,10 +488,15 @@
     const { act, val } = b.dataset;
     if (act === 'tab') { tab = val; rallySel = null; carSel = null; stageSel = null; window.scrollTo(0, 0); }
     if (act === 'mine') mine = val === '1';
-    if (act === 'theme') {
-      theme = val;
-      document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('rmc-theme', theme); } catch (err) { /* brak zapisu */ }
+    if (act === 'chartOs') chartOs = val;
+    if (act === 'chartGen') chartGen = val;
+    if (act === 'attitude') {
+      const [i, v] = val.split('|'), e = entryOf(Number(i));
+      // Nowe nastawienie obowiązuje od pierwszej nieprzejechanej próby.
+      if (e && !finished(e)) {
+        const n = revealed(e);
+        e.setup.plan = TYPES[e.type].stages.map((_, k) => k < n ? (e.setup.plan && e.setup.plan[k]) || e.setup.aggr : Number(v));
+      }
     }
     if (act === 'filter') filter = val;
     if (act === 'who') who = Number(val);
@@ -500,6 +514,7 @@
         const set = e ? e.setup : d.setup;
         if (key === 'press') set.pressure = Math.min(2.8, Math.max(1.6, Math.round(set.pressure * 10 + Number(v)) / 10));
         else set[key] = key === 'aggr' ? Number(v) : v;
+        if (key === 'aggr') delete set.plan;
         const car = e && carById(e.car);
         if (car) set.tyreState = car.tyres[set.tyre];
       }

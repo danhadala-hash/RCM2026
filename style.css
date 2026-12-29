@@ -1,7 +1,5 @@
-/* Motywy: grafit (domyślny), granat, papier. Bez czystej bieli. */
+/* Motyw grafit. Bez czystej bieli. */
 :root{--bg:#1b1f23;--panel:#23282e;--head:#2b323a;--nav:#15181b;--line:#353d46;--text:#d5dae0;--muted:#8d97a3;--accent:#e8a33d;--on-accent:#17191c;--field:#1b1f23;color-scheme:dark}
-:root[data-theme=granat]{--bg:#121a2a;--panel:#1a2437;--head:#223049;--nav:#0d1422;--line:#2e3d5a;--text:#d3dcec;--muted:#8a9ab8;--accent:#4fc3a1;--on-accent:#0d1422;--field:#121a2a}
-:root[data-theme=papier]{--bg:#cfc9bb;--panel:#ddd8cc;--head:#c4bdac;--nav:#2c2a26;--line:#b3ac9b;--text:#24221e;--muted:#5c574c;--accent:#8c3b22;--on-accent:#f0ebdf;--field:#d3cdbf;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 Barlow,system-ui,sans-serif}
 .layout{display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
@@ -10,10 +8,6 @@ nav{flex:1 0 160px;max-width:100%;background:var(--nav);color:#cfd4da;display:fl
 .brand small{display:block;font-size:11px;font-weight:500;opacity:.7;letter-spacing:0}
 nav button{flex:1 0 120px;min-height:30px;text-align:left;padding:0 12px;border:0;border-left:3px solid transparent;background:transparent;color:inherit;font-weight:600;font-size:12px;letter-spacing:.4px}
 nav button[aria-pressed=true]{background:#ffffff14;border-left-color:var(--accent);color:#fff}
-.themes{width:100%;display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;align-items:center}
-.themes small{width:100%;font-size:10px;opacity:.6;text-transform:uppercase}
-nav .themes button{flex:0 0 auto;min-height:24px;min-width:0;padding:0 8px;border:1px solid #ffffff30;font-size:11px}
-nav .themes button[aria-pressed=true]{border-color:var(--accent)}
 .page{flex:100 1 620px;min-width:0;display:flex;flex-direction:column}
 header.top{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding:7px 12px;background:var(--panel);border-bottom:2px solid var(--accent)}
 .stat{display:flex;flex-direction:column;min-width:80px}
@@ -70,7 +64,8 @@ form label{max-width:360px}
 .cells b{font-size:13px}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
 .charts figure{margin:0;border:1px solid #3a4247;padding:4px;max-width:480px}
-.charts figcaption{font-size:9px;color:#8b979d}
+.charts figcaption{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;font-size:9px;color:#8b979d}
+.charts figcaption button{font-size:10px;margin-left:3px}
 .charts svg{width:100%;height:auto;display:block}
 .charts line{stroke:#242b2f}
 .charts text{fill:#e8eee9;font-size:10px;text-anchor:middle}
@@ -97,6 +92,11 @@ h3.group{margin:4px 0 0;font-size:11px;letter-spacing:.8px;text-transform:upperc
 .person>small{display:block}
 .person .btns{margin:6px 8px 2px}
 .person.off{display:flex;align-items:center;justify-content:center;min-height:56px;background:transparent;border:1px dashed var(--line);color:var(--muted);font-weight:700;font-size:11px;letter-spacing:1.5px}
+.beside{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px;align-items:start}
+.strategy{border:1px solid var(--accent);padding:6px 8px}
+.strategy h3{margin:0 0 4px;font-size:11px;text-transform:uppercase}
+.strategy .btns button{min-width:30px}
+@media(max-width:1000px){.beside{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}

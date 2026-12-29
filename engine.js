@@ -4,7 +4,7 @@
   const STAGES = Array.from({ length: 6 }, () => ({ km: 1.7, typ: 'plac' }));
   const DEFAULTS = { pace: 60, baseCost: 1000, damageExtra: 100 };
   const IDEAL = { summer: 2.0, winter: 2.3 };
-  const ERR = [2, 3, 4, 6, 8, 12, 16, 22, 32, 45, 55, 65, 74, 82, 90]; // %, agresja 1..15
+  const ERR = [2, 3, 4, 6, 8, 12, 16, 22, 32, 45, 55, 65, 74, 82, 90]; // %, nastawienie 1..15
   const NAMES = ['M. Baran','P. Zięba','K. Wrona','T. Gajda','R. Sowa','A. Kulesza','J. Mazur','D. Lis','W. Ptak','G. Kurek','S. Bielak','Ł. Dudek','H. Sroka','B. Kania','N. Wilk','C. Ryba','E. Jastrząb','F. Borsuk','I. Kos','L. Czapla','O. Kruk','U. Szpak','Z. Gil','M. Sikora','P. Żuk','K. Bąk','T. Łoś','R. Wróbel','A. Cietrzew'];
 
   function rng(seed) {
@@ -27,20 +27,22 @@
     return { type: 'uszkodzenie', sec: 40 };
   }
 
-  // settings: { tyre: 'summer'|'winter', tyreState, pressure, aggr, pilot: 'none'|'friend'|'notes' }
+  // settings: { tyre: 'summer'|'winter', tyreState, pressure, aggr, plan, pilot: 'none'|'friend'|'notes' }
+  // aggr to nastawienie; plan (opcjonalny) to nastawienie osobno na każdą próbę.
   function runPlayer(seed, s, stages = STAGES, factor = 0) {
     const r = rng(seed);
     let state = s.tyreState;
-    return stages.map((st) => {
+    return stages.map((st, i) => {
+      const aggr = (s.plan && s.plan[i]) || s.aggr;
       let mod = factor + (s.tyre === 'winter' ? 0.08 : 0) + (100 - state) * 0.0003;
-      mod += (5 - s.aggr) * 0.01;
+      mod += (5 - aggr) * 0.01;
       mod += Math.round(Math.abs(s.pressure - IDEAL[s.tyre]) * 10) * 0.002;
       mod += s.pilot === 'friend' ? 0.01 : s.pilot === 'notes' ? -0.03 : 0;
       const luck = r() * 2 - 1;
-      const err = error(r, ERR[s.aggr - 1]);
+      const err = error(r, ERR[aggr - 1]);
       const time = st.km * DEFAULTS.pace * (1 + mod) + luck + (err ? err.sec : 0);
-      state = Math.max(0, state - wearPer10(s.aggr) * st.km / 10);
-      return { time, err, tyreState: state };
+      state = Math.max(0, state - wearPer10(aggr) * st.km / 10);
+      return { time, err, tyreState: state, aggr };
     });
   }
 
