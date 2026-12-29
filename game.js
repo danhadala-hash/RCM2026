@@ -255,18 +255,26 @@
     else if (i === 0 && u.friend) pilot = `<div class="btns">${b('pilot', 'none', 'Bez pilota', s.pilot === 'none')}${u.notes ? b('pilot', 'notes', `${FRIEND_NAME} z opisem`, s.pilot === 'notes') : b('pilot', 'friend', FRIEND_NAME, s.pilot === 'friend')}</div>`;
     const aggr = Array.from({ length: u.maxAggr }, (_, k) => b('aggr', k + 1, k + 1, s.aggr === k + 1)).join('');
     return panel(title, `<strong>Opony</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}<strong>Pilot</strong>${pilot}
-      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>Opony −${num(E.wearPer10(s.aggr))}% na 10 km. Ryzyko ${risk(s.aggr)}.</p>`, true);
+      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>${odds(s.aggr, TYPES[entry ? entry.type : 'KJS'].stages[0].km)} Ryzyko ${risk(s.aggr)}.</p>`, true);
   }
 
   // ---- nastawienie między próbami
+  // Liczby dla analityka: ile daje czysty przejazd względem nastawienia 5 i jak często coś pójdzie źle.
+  function odds(a, km) {
+    const gain = (a - 5) * E.gainPerPoint(a) * km * E.DEFAULTS.pace;
+    const diff = !gain ? 'punkt odniesienia' : `${gain > 0 ? '−' : '+'}${num(Math.abs(gain))} s na próbie względem 5`;
+    return `Czyste tempo: ${diff} · szansa błędu ${E.ERR[a - 1]}% · opony −${num(E.wearPer10(a))}% na 10 km.`;
+  }
   const risk = (a) => a <= 3 ? 'niskie' : a <= 6 ? 'umiarkowane' : a <= 8 ? 'duże' : 'bardzo duże';
   function attitude(e, me) {
+    const st = TYPES[e.type].stages[0];
     // Zmiana dotyczy prób, na które załoga jeszcze nie ruszyła.
     const n = me.findIndex((_, k) => Date.now() < myStart(e, k));
     if (n < 0) return '';
     const max = E.unlocks(licensed(e.driver) ? 9 : drv(e.driver).done).maxAggr, now = me[n].aggr;
     const buttons = Array.from({ length: max }, (_, k) => btn('attitude', `${e.driver}|${k + 1}`, k + 1, now === k + 1)).join('');
-    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span><span>opony −${num(E.wearPer10(now))}% na 10 km · ryzyko ${risk(now)}</span></div>
+    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span><span>ryzyko ${risk(now)}</span></div>
+      <p class="odds">${odds(now, st.km)}</p>
       <div class="btns">${buttons}</div><p class="plan">${me.map((p, k) => `<span class="${k < n ? '' : 'next'}">P${k + 1}: ${p.aggr}</span>`).join('')}</p></div>`;
   }
 
@@ -426,9 +434,9 @@
     const wide = (head, rows) => rows.length ? `<div class="wide-table">${table(head, rows)}</div>` : none('Nic nie pasuje do wyszukiwania.');
     const open = (type, name) => `<button class="link" data-act="dbsel" data-val="${type}|${esc(name)}">${esc(name)} ›</button>`;
     if (dbTab === 'drivers') {
-      return wide(['Kierowca', 'Auto', 'Starty', 'Wygrane', 'Podia', 'Najlepsze', 'Średnie'], people.filter((p) => match(p.name, p.car))
+      return wide(['Kierowca', 'Overall', 'Auto', 'Starty', 'Wygrane', 'Podia', 'Najlepsze', 'Średnie'], people.filter((p) => match(p.name, p.car))
         .sort((a, b) => wins(b) - wins(a) || podiums(b) - podiums(a) || a.name.localeCompare(b.name, 'pl'))
-        .map((p) => [open('driver', p.name), esc(p.car), p.results.length, wins(p), podiums(p), best(p) || '—', average(p)]));
+        .map((p) => [open('driver', p.name), START_OVERALL, esc(p.car), p.results.length, wins(p), podiums(p), best(p) || '—', average(p)]));
     }
     if (dbTab === 'cars') {
       const cars = F.CARS.map(([name, kjs, cyc]) => ({ name, klasa: `${kjs} / ${cyc}` }))
@@ -460,7 +468,7 @@
     const p = people.find((x) => x.name === name);
     if (!p) return back;
     return back + row(
-      panel(dbName(p), kv([['Auto', esc(p.car)], ['Zespół', p.me != null ? esc(S.team) : '—'], ['Reputacja', 0], ['Starty', p.results.length], ['Wygrane', wins(p)], ['Podia', podiums(p)], ['Najlepsze miejsce', best(p) || '—'], ['Średnie miejsce', average(p)]]) +
+      panel(dbName(p), kv([['Auto', esc(p.car)], ['Zespół', p.me != null ? esc(S.team) : '—'], ['Reputacja', 0], ['Overall skill', START_OVERALL], ['Umiejętności', p.me != null ? 'w pełnej karcie' : 'ukryte'], ['Starty', p.results.length], ['Wygrane', wins(p)], ['Podia', podiums(p)], ['Najlepsze miejsce', best(p) || '—'], ['Średnie miejsce', average(p)]]) +
         (p.me != null ? link('person', p.me, 'Pełna karta kierowcy') : '')),
       panel('Wyniki', p.results.length ? `<div class="wide-table">${table(['Kiedy', 'Typ', 'Rajd', 'Miejsce', 'Czas'], p.results.map((x) => [x.r.at ? when(x.r.at) : '—', TYPES[x.r.type].label, link('rally', x.r.id, esc(x.r.name)), x.place, `<span class="t">${fmt(x.total)}</span>`]))}</div>` : none('Jeszcze bez wyników.'), true));
   }
@@ -544,27 +552,48 @@
     ['Głowa i ciało', ['Koncentracja', 'Odporność na stres', 'Regularność', 'Ocena ryzyka', 'Kondycja', 'Regeneracja']],
     ['Warsztat', ['Wyczucie opon', 'Oszczędzanie auta', 'Praca z pilotem', 'Diagnoza usterek']]
   ];
+  const PILOT_SKILLS = [
+    ['Opis trasy', ['Notowanie na zapoznaniu', 'Dokładność opisu', 'Rytm dyktowania', 'Wyczucie momentu', 'Korekty w locie']],
+    ['Organizacja', ['Nawigacja', 'Punkty kontroli czasu', 'Regulamin', 'Plan dnia']],
+    ['Głowa i ciało', ['Koncentracja', 'Odporność na stres', 'Zgranie z kierowcą', 'Kondycja']],
+    ['Warsztat', ['Naprawy na trasie', 'Zmiana koła', 'Diagnoza usterek']]
+  ];
+  // Na start wszyscy się dopiero uczą: overall 5 dla każdego, u naszych rozkład umiejętności losowy.
+  const START_OVERALL = 5;
   const reputation = 0;
-  const overall = (i) => licensed(i) ? '—' : '🔒';
+  const textSeed = (t) => Array.from(t).reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, S.seed >>> 0);
+  function skillSet(name, groups) {
+    const names = groups.reduce((a, g) => a.concat(g[1]), []), v = E.skills(textSeed(name), names.length);
+    let k = 0;
+    const html = groups.map(([group, list]) => `<div>${table([group, ''], list.map((s) => { const x = v[k++]; return [s, `<span class="skill ${x >= 7 ? 'good' : x <= 3 ? 'bad' : ''}">${bar(x * 10)}<b>${x}</b></span>`]; }))}</div>`).join('');
+    const best = names.map((s, i) => [s, v[i]]).sort((a, b) => b[1] - a[1]);
+    return `<p>Mocne strony: <strong>${best.slice(0, 3).map(([s, x]) => `${s} ${x}`).join(', ')}</strong>. Do nauki: ${best.slice(-3).map(([s, x]) => `${s} ${x}`).join(', ')}.</p><div class="skills">${html}</div>`;
+  }
   const nextRally = (i) => {
     const e = entryOf(i);
     return e ? `${link('rally', e.type + '@' + e.at, esc(e.name))} <small>${when(e.at)}</small>` : '—';
   };
   function teamPage() {
+    if (typeof personSel === 'string') return pilotPage(personSel);
     if (personSel != null && S.drivers[personSel]) return driverPage(personSel);
     const head = (title) => `<tr class="group"><th colspan="6">${title}</th></tr>`;
     const tr = (cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     const lockedRows = (n) => `<tr class="off"><td colspan="6">ZABLOKOWANE</td></tr>`.repeat(n);
-    const drivers = S.drivers.map((d, i) => tr([link('person', i, esc(d.name)), reputation, overall(i), num(d.km), licensed(i) ? 'A' : '—', nextRally(i)])).join('');
+    const drivers = S.drivers.map((d, i) => tr([link('person', i, esc(d.name)), reputation, START_OVERALL, num(d.km), licensed(i) ? 'A' : '—', nextRally(i)])).join('');
     const amateur = !licensed(0) && E.unlocks(drv(0).done).friend;
     const pilot = S.pilot || (amateur ? FRIEND_NAME : '');
     const pilotKm = S.log.filter((l) => l.driver === 0 && l.crewPilot === (S.pilot ? 'pro' : 'friend')).reduce((a, l) => a + TYPES[l.type].stages.reduce((x, s) => x + s.km, 0), 0);
-    const pilots = pilot ? tr([`<strong>${esc(pilot)}</strong>`, reputation, '—', num(pilotKm), S.pilot ? '—' : 'amator', nextRally(0)]) : '';
+    const pilots = pilot ? tr([link('pilot', esc(pilot), esc(pilot)), reputation, START_OVERALL, num(pilotKm), S.pilot ? '—' : 'amator', nextRally(0)]) : '';
     return panel('Dziennik zespołu', `<div class="wide-table"><table class="journal"><tr><th>Imię i nazwisko</th><th>Reputacja</th><th>Overall</th><th>Km</th><th>Licencja</th><th>Następny rajd</th></tr>
       ${head('Kierowcy')}${drivers}${lockedRows(3 - S.drivers.length)}
       ${head('Piloci')}${pilots}${lockedRows(pilot ? 2 : 3)}
       ${head('Mechanicy')}${lockedRows(3)}
       ${head('Inżynierowie')}${lockedRows(2)}</table></div>`, true);
+  }
+  function pilotPage(name) {
+    return '<div class="col"><button data-act="person" data-val="">‹ Dziennik zespołu</button></div>' + row(
+      panel('Pilot ' + esc(name), kv([['Reputacja', reputation], ['Overall skill', START_OVERALL], ['Jedzie z', esc(drv(0).name)]])),
+      panel('Umiejętności · widzisz je tylko Ty', skillSet(name, PILOT_SKILLS), true));
   }
   function driverPage(i) {
     const d = drv(i), own = S.log.map((l, k) => Object.assign({ k }, l)).filter((l) => l.driver === i);
@@ -574,14 +603,13 @@
       ['Starty', d.done], ['Km', num(d.km)], ['Najlepsze miejsce', places.length ? Math.min(...places) + '/30' : '—'],
       ['Średnie miejsce', places.length ? num(places.reduce((a, p) => a + p, 0) / places.length) : '—'],
       ['Miejsca w top 10', places.filter((p) => p <= 10).length], ['Przejechane próby', runs.length], ['Czyste próby', runs.filter((p) => !p.err).length],
-      ['Pachołki', errors('pacholek')], ['Obroty', errors('obrot')], ['Uszkodzenia', errors('uszkodzenie')]
+      ['Pachołki', errors('pacholek')], ['Przestrzelone zakręty', errors('przestrzelenie')], ['Obroty', errors('obrot')], ['Uszkodzenia', errors('uszkodzenie')]
     ];
     const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), esc((carById(l.car) || { name: 'Auto od kolegi' }).name), l.aggr, l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
-    const skills = SKILLS.map(([group, names]) => `<div>${table([group, ''], names.map((s) => [s, '—']))}</div>`).join('');
     return '<div class="col"><button data-act="person" data-val="">‹ Dziennik zespołu</button></div>' + row(
-      panel(kierowca(i), kv([['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? 'A' : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', overall(i)], ['Następny rajd', nextRally(i)]])),
+      panel(kierowca(i), kv([['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? 'A' : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', START_OVERALL], ['Następny rajd', nextRally(i)]])),
       panel('Statystyki ze startów', kv(stats)),
-      panel('Umiejętności', `<p>Wartości pojawią się, gdy powstanie algorytm umiejętności.</p><div class="skills">${skills}</div>`, true),
+      panel('Umiejętności · widzisz je tylko Ty', skillSet(d.name, SKILLS), true),
       panel('Historia startów', history.length ? `<div class="wide-table">${table(['Kiedy', 'Typ', 'Rajd', 'Auto', 'Nastawienie', 'Miejsce', 'Czas'], history)}</div>` : none('Jeszcze nic nie przejechane.'), true)
     ) + strategy(`Ustawienia domyślne: ${kierowca(i)}`, i, null);
   }
@@ -693,7 +721,7 @@
     const r = rally(type, Number(at));
     if (blocker(who, r)) return;
     const car = freeCar(type, r.at), d = drv(who);
-    const setup = Object.assign({}, d.setup, { tyreState: car.tyres[d.setup.tyre] });
+    const setup = Object.assign({}, d.setup, { tyreState: car.tyres[d.setup.tyre], model: 2 });
     if (who === 0 && licensed(0)) setup.pilot = S.pilot ? 'notes' : 'none';
     else if (setup.pilot === 'friend' && E.unlocks(d.done).notes) setup.pilot = 'notes';
     pay(`${d.name}: start, ${r.name}`, -costOf(who, type, car));
@@ -756,6 +784,7 @@
     if (act === 'pick') { who = Number(val); tab = 'RAJDY'; rallySel = null; }
     if (act === 'defaults') { who = Number(val); personSel = who; tab = 'ZESPÓŁ'; }
     if (act === 'person') { tab = 'ZESPÓŁ'; personSel = val === '' ? null : Number(val); if (personSel != null) who = personSel; window.scrollTo(0, 0); }
+    if (act === 'pilot') { personSel = val; window.scrollTo(0, 0); }
     if (act === 'rtab') rtab = val;
     if (act === 'dbtab') dbTab = val;
     if (act === 'dbsel') { dbSel = val || null; window.scrollTo(0, 0); }

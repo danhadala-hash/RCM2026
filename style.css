@@ -82,7 +82,7 @@ form label{max-width:360px}
 .journal tr.group th{background:var(--head);color:var(--text);padding:4px 6px}
 .journal tr.off td{color:var(--muted);font-size:10px;letter-spacing:1.5px}
 .skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
-.skills td:last-child{text-align:right;color:var(--muted)}
+.skills td:last-child{text-align:right}
 .sub{margin:10px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
 .wide-table{overflow-x:auto}
 .wide-table td{white-space:nowrap}
@@ -100,6 +100,15 @@ tr.me .us{color:inherit}
 .plan{display:flex;flex-wrap:wrap;gap:12px;color:#8b979d;font-size:11px}
 .plan .next{color:#e8eee9;font-weight:700}
 input[type=search]{max-width:420px}
+.odds{margin:4px 0;font-size:11px}
+.skill{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.skill .bar{width:54px}
+.skill b{min-width:10px;text-align:right}
+.skill.good b{color:var(--accent)}
+.skill.good .bar span{background:var(--accent)}
+.skill.bad b,.skill.bad .bar span{color:var(--muted)}
+.skill .bar span{background:var(--muted)}
+.skill.good .bar span{background:var(--accent)}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}

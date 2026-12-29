@@ -27,6 +27,29 @@
     return { type: 'uszkodzenie', sec: 40 };
   }
 
+  // Model 2: atak daje więcej, ale błąd kosztuje tym więcej, im wyższe nastawienie.
+  // Błąd: pachołek zawsze 5 s; reszta rośnie o 20% za każdy punkt powyżej 8.
+  const gainPerPoint = (aggr) => aggr > 5 ? 0.015 : 0.01;
+  const severity = (aggr) => 1 + Math.max(0, aggr - 8) * 0.2;
+  function attackError(r, aggr) {
+    if (r() * 100 >= ERR[aggr - 1]) return null;
+    const k = r(), m = severity(aggr);
+    if (k < 0.45) return { type: 'pacholek', sec: 5 };
+    if (k < 0.75) return { type: 'przestrzelenie', sec: Math.round(12 * m) };
+    if (k < 0.93) return { type: 'obrot', sec: Math.round(18 * m) };
+    return { type: 'uszkodzenie', sec: Math.round(45 * m) };
+  }
+
+  // Umiejętności na start: losowe od 1 do 9, średnio dokładnie 5.
+  function skills(seed, count) {
+    const r = rng(seed), v = Array(count).fill(5);
+    for (let k = 0; k < count * 12; k++) {
+      const a = Math.floor(r() * count), b = Math.floor(r() * count);
+      if (a !== b && v[a] < 9 && v[b] > 1) { v[a]++; v[b]--; }
+    }
+    return v;
+  }
+
   // settings: { tyre: 'summer'|'winter', tyreState, pressure, aggr, plan, pilot: 'none'|'friend'|'notes' }
   // aggr to nastawienie; plan (opcjonalny) to nastawienie osobno na każdą próbę.
   function runPlayer(seed, s, stages = STAGES, factor = 0) {
@@ -35,11 +58,12 @@
     return stages.map((st, i) => {
       const aggr = (s.plan && s.plan[i]) || s.aggr;
       let mod = factor + (s.tyre === 'winter' ? 0.08 : 0) + (100 - state) * 0.0003;
-      mod += (5 - aggr) * 0.01;
+      mod += (5 - aggr) * (s.model === 2 ? gainPerPoint(aggr) : 0.01);
       mod += Math.round(Math.abs(s.pressure - IDEAL[s.tyre]) * 10) * 0.002;
       mod += s.pilot === 'friend' ? 0.01 : s.pilot === 'notes' ? -0.03 : 0;
       const luck = r() * 2 - 1;
-      const err = error(r, ERR[aggr - 1]);
+      // Zgłoszenia sprzed zmiany dojeżdżają według starych zasad.
+      const err = s.model === 2 ? attackError(r, aggr) : error(r, ERR[aggr - 1]);
       const time = st.km * DEFAULTS.pace * (1 + mod) + luck + (err ? err.sec : 0);
       state = Math.max(0, state - wearPer10(aggr) * st.km / 10);
       return { time, err, tyreState: state, aggr };
@@ -75,6 +99,6 @@
     return { pressure: done >= 1, friend: done >= 2, maxAggr: done >= 2 ? 15 : 10, notes: done >= 3 };
   }
 
-  const api = { STAGES, DEFAULTS, ERR, rng, wearPer10, runPlayer, runBots, standings, unlocks };
+  const api = { STAGES, DEFAULTS, ERR, rng, wearPer10, runPlayer, runBots, standings, unlocks, gainPerPoint, skills };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(this);

@@ -45,3 +45,23 @@ assert(new Set(said).size >= 26, 'za dużo powtórek');
 console.log('OK stawka');
 assert.deepStrictEqual(F.field('KJS', 1).map((x) => x.car), F.field('KJS', 2).map((x) => x.car));
 console.log('OK auta');
+
+// Jazda na całość: najlepszy czysty czas, ale średnio przegrywa z rozsądnym atakiem.
+function stats(aggr) {
+  let sum = 0, clean = Infinity;
+  for (let i = 1; i <= 20000; i++) {
+    const p = E.runPlayer(i, { ...base, aggr, model: 2 }, [{ km: 1.7 }])[0];
+    sum += p.time; if (!p.err) clean = Math.min(clean, p.time);
+  }
+  return { avg: sum / 20000, clean };
+}
+const table = [5, 7, 8, 9, 10, 12, 15].map((a) => [a, stats(a)]);
+console.log(table.map(([a, s]) => `${a}: średnio ${s.avg.toFixed(1)} s, czysto ${s.clean.toFixed(1)} s`).join('\n'));
+const at = Object.fromEntries(table);
+assert(at[8].avg < at[5].avg && at[8].avg < at[12].avg && at[15].avg > at[5].avg && at[15].clean < at[8].clean - 8);
+for (let i = 1; i < 200; i++) {
+  const v = E.skills(i, 27);
+  assert.strictEqual(v.reduce((a, b) => a + b, 0), 135);
+  assert(Math.min(...v) >= 1 && Math.max(...v) <= 9);
+}
+console.log('OK ryzyko i umiejętności');
