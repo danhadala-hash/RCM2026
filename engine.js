@@ -28,11 +28,11 @@
   }
 
   // settings: { tyre: 'summer'|'winter', tyreState, pressure, aggr, pilot: 'none'|'friend'|'notes' }
-  function runPlayer(seed, s) {
+  function runPlayer(seed, s, stages = STAGES, factor = 0) {
     const r = rng(seed);
     let state = s.tyreState;
-    return STAGES.map((st) => {
-      let mod = (s.tyre === 'winter' ? 0.08 : 0) + (100 - state) * 0.0003;
+    return stages.map((st) => {
+      let mod = factor + (s.tyre === 'winter' ? 0.08 : 0) + (100 - state) * 0.0003;
       mod += (5 - s.aggr) * 0.01;
       mod += Math.round(Math.abs(s.pressure - IDEAL[s.tyre]) * 10) * 0.002;
       mod += s.pilot === 'friend' ? 0.01 : s.pilot === 'notes' ? -0.03 : 0;
@@ -44,16 +44,16 @@
     });
   }
 
-  function runBots(seed, fieldSeed) {
+  function runBots(seed, fieldSeed, stages = STAGES, mult = 1) {
     const f = rng(fieldSeed);
     const bots = NAMES.map((name) => ({ name, pace: 56.2 + f() * 4.4 + f() * 1.0, chance: 4 + f() * 10 }));
     const r = rng(seed ^ 0x5f3759df);
     return bots.map((b) => ({
       name: b.name,
-      times: STAGES.map((st) => {
+      times: stages.map((st) => {
         const luck = r() * 2 - 1;
         const err = error(r, b.chance);
-        return st.km * b.pace + luck + (err ? err.sec : 0);
+        return st.km * b.pace * mult + luck + (err ? err.sec : 0);
       })
     }));
   }

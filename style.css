@@ -7,16 +7,13 @@ nav{flex:1 0 200px;max-width:100%;background:#111;color:#fff;display:flex;flex-f
 nav button{flex:1 0 130px;min-height:42px;text-align:left;padding:0 16px;border:0;border-bottom:1px solid #2c2c2c;background:#111;color:#edece6;font-weight:700;font-size:15px}
 nav button[aria-pressed=true]{background:#edece6;color:#111}
 .page{flex:100 1 620px;min-width:0;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding:12px 16px;background:#fff;border-bottom:4px solid #111}
+header.top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding:12px 16px;background:#fff;border-bottom:4px solid #111}
 .stat{display:flex;flex-direction:column;min-width:100px}
 .stat small{font-size:12px;font-weight:700;color:#55534d}
 .stat strong{font-size:22px;font-variant-numeric:tabular-nums}
 .bar{display:block;height:8px;background:#dddbd3}
 .bar span{display:block;height:8px;background:#111}
 .clk{font-family:'Roboto Mono',monospace;font-weight:700;font-variant-numeric:tabular-nums}
-.now{margin-left:auto;text-align:right;display:flex;flex-direction:column}
-.now small{font-size:12px;font-weight:700;color:#55534d}
-.now strong{font-size:22px}
 .drivers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .drv{display:flex;flex-direction:column;gap:4px;background:#111;color:#fff;padding:12px 14px}
 .drv .clk{font-size:36px}
@@ -73,9 +70,21 @@ label{display:block;margin:0 0 10px;font-weight:700}
 button.line[aria-pressed=true]{padding-left:8px}
 button.link{border:0;background:transparent;color:inherit;padding:0;min-height:32px;text-align:left}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
-.sheet{border-collapse:collapse;font-size:14px;min-width:640px}
-.sheet th,.sheet td{border:1px solid #c9c7be;padding:4px 8px;white-space:nowrap}
-.sheet th{width:34px;background:#e9e7e0;text-align:center;color:#55534d}
-.sheet .head td{background:#f3f2ed;font-weight:700}
-.sheet .group td{background:#111;color:#fff;font-weight:800;text-transform:uppercase}
-.sheet .off td{color:#8a887f;letter-spacing:1px}
+
+.value{font-size:24px;font-weight:800;align-self:center}
+.who{display:block;font-weight:800;margin-top:6px}
+.team{display:flex;flex-direction:column;gap:8px}
+h3.group{margin:6px 0 0;font-size:16px;text-transform:uppercase;border-bottom:3px solid #111}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.person{background:#fff;border:1px solid #bdbbb3;padding-bottom:6px}
+.person header{display:flex;justify-content:space-between;background:#111;color:#fff;padding:5px 12px;font-size:13px;font-weight:700}
+.person header em{font-style:normal;color:#ffb000}
+.person h3{margin:8px 12px;font-size:24px;text-transform:uppercase}
+.person .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 12px 6px}
+.stats small{display:block;font-size:11px;font-weight:700;color:#55534d}
+.stats b{font-size:18px}
+.person>small,.person>.bar{margin:0 12px}
+.person>small{display:block}
+.person .btns{margin:8px 12px 2px}
+.person.off{display:flex;align-items:center;justify-content:center;min-height:90px;background:transparent;border:2px dashed #8f8d86;color:#66645e;font-weight:800;letter-spacing:2px}
+form label{max-width:420px}
