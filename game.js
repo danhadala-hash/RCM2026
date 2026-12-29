@@ -33,7 +33,7 @@
   const PILOTS = ['Anna Wilczek', 'Marek Sowiński', 'Kuba Lis'];
 
   let S;
-  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, personSel = null, who = 0, filter = 'ALL', chartOs = 'gap', chartGen = 'place', rtab = null, cards = [], dbTab = 'drivers', dbQuery = '', dbSel = null;
+  let tab = 'PULPIT', mine = false, view = '', stageSel = null, rallySel = null, carSel = null, personSel = null, who = 0, filter = 'ALL', chartOs = 'gap', chartGen = 'place', rtab = null, etab = 'driver', cards = [], dbTab = 'drivers', dbQuery = '', dbSel = null;
 
   // ---- czas, formaty
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -281,7 +281,7 @@
     ['Co to jest KJS', 'Konkursowa jazda samochodem: 6 prób po 1,7 km. Startuje 30 załóg, co 30 sekund. Kolejne próby ruszają co 30 minut. KJS odbywa się co godzinę.'],
     ['Jak się zapisać', 'Na Pulpicie w „Nadchodzące rajdy” kliknij Zapisz. Samo zgłoszenie wystarcza: kierowca pojedzie, nawet gdy nic więcej nie ustawisz.'],
     ['Koszty', 'Wpisowe 300 zł, paliwo, opony i dojazd po 100 zł, do tego wynajem auta (cena w szczegółach auta). KJS nie daje nagród pieniężnych.'],
-    ['Nastawienie', 'Skala od 1 do 10, 5 to jazda normalna. Wyższe daje szybszy czysty przejazd, ale częściej kończy się pachołkiem, przestrzelonym zakrętem, obrotem albo uszkodzeniem. Możesz je zmieniać między próbami.'],
+    ['Nastawienie', 'Na start masz poziomy od 1 do 5; 5 to jazda normalna. Kolejne otwierają się z doświadczeniem: po kilometrach przejechanych na poprzednim poziomie. Wyższe daje szybszy czysty przejazd, ale częściej kończy się pachołkiem, przestrzelonym zakrętem, obrotem albo uszkodzeniem. Ustawisz je przed rajdem na każdą próbę i możesz zmieniać przed każdą nieprzejechaną.'],
     ['Opony i warunki', 'Wybierasz letnie albo zimowe; zużywają się z każdym kilometrem. Na dziś zimowe są po prostu wolniejsze: warunki rajdu już widać, ale jeszcze nie wpływają na czasy.'],
     ['W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'],
     ['Cel', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, i zdobądź licencję A. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`]
@@ -389,11 +389,11 @@
     let pilot = locked();
     if (i === 0 && licensed(0)) pilot = none(S.pilot ? `${esc(S.pilot)}, pełny opis trasy` : 'Wybierz pilota na Pulpicie.');
     else if (i === 0 && u.friend) pilot = `<div class="btns">${b('pilot', 'none', 'Bez pilota', s.pilot === 'none')}${u.notes ? b('pilot', 'notes', `${FRIEND_NAME} z opisem`, s.pilot === 'notes') : b('pilot', 'friend', FRIEND_NAME, s.pilot === 'friend')}</div>`;
-    const aggr = Array.from({ length: u.maxAggr }, (_, k) => b('aggr', k + 1, k + 1, s.aggr === k + 1)).join('');
+    const aggr = levels(Math.max(maxAggr(i), s.aggr)).map((a) => b('aggr', a, a, s.aggr === a)).join('');
     // Opony i ciśnienie należą do auta i konkretnego startu, nie do kierowcy.
     const wheels = entry ? `<strong>Opony na ten start</strong><div class="btns">${tyres}</div><strong>Ciśnienie</strong>${press}` : '';
     return panel(title, `${wheels}<strong>Pilot</strong>${pilot}
-      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>${odds(s.aggr, TYPES[entry ? entry.type : 'KJS'].stages[0].km, !!entry)} Ryzyko ${risk(s.aggr)}. ${experienceAt(i, s.aggr)}</p>`, true);
+      <strong>Nastawienie</strong><div class="btns">${aggr}</div><p>${odds(s.aggr, TYPES[entry ? entry.type : 'KJS'].stages[0].km, !!entry)} Ryzyko ${risk(s.aggr)}. ${experienceAt(i, s.aggr)} ${nextLevel(i)}</p>`, true);
   }
 
   // ---- ustawienia auta
@@ -422,8 +422,33 @@
   }
   function experiencePanel(i) {
     const km = experience(i);
-    const list = Array.from({ length: E.unlocks(licensed(i) ? 9 : drv(i).done).maxAggr }, (_, k) => k + 1);
-    return panel('Doświadczenie · km na nastawieniu', table(['Nastawienie', 'Przejechane'], list.map((a) => [a, num(km[a] || 0) + ' km'])));
+    const list = levels(maxAggr(i));
+    return panel('Doświadczenie · km na nastawieniu', table(['Nastawienie', 'Przejechane'], list.map((a) => [a, num(km[a] || 0) + ' km'])) + none(nextLevel(i)));
+  }
+
+  // Im więcej doświadczenia, tym więcej poziomów: kolejny otwiera się po km przejechanych na poprzednim.
+  const levels = (n) => Array.from({ length: n }, (_, k) => k + 1);
+  const levelNeed = (n) => n <= 8 ? 5 : n <= 10 ? 10 : 20;
+  function maxAggr(i) {
+    const km = experience(i);
+    let m = Math.max(5, ...Object.keys(km).map(Number));
+    while (m < E.ERR.length && (km[m] || 0) >= levelNeed(m + 1)) m++;
+    return m;
+  }
+  function nextLevel(i) {
+    const m = maxAggr(i);
+    return m >= E.ERR.length ? 'Wszystkie poziomy nastawienia otwarte.' : `Nastawienie ${m + 1} otworzy się po kolejnych ${num(levelNeed(m + 1) - (experience(i)[m] || 0))} km na ${m}.`;
+  }
+
+  // ---- plan na próby: można go ustawić przed rajdem i zmieniać dla każdej nieprzejechanej próby
+  function planEditor(e) {
+    const max = maxAggr(e.driver), now = Date.now();
+    const rows = TYPES[e.type].stages.map((st, k) => {
+      const value = (e.setup.plan && e.setup.plan[k]) || e.setup.aggr, done = now >= myStart(e, k);
+      const select = done ? `<strong>${value}</strong>` : `<select data-plan="${e.driver}|${k}" aria-label="Nastawienie na próbę ${k + 1}">${levels(Math.max(max, value)).map((a) => `<option value="${a}" ${a === value ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+      return [`Próba ${k + 1}`, num(st.km) + ' km', select, `${E.ERR[value - 1]}%`, done ? 'już ruszyła' : 'można zmienić'];
+    });
+    return `<div class="wide-table">${table(['Próba', 'Długość', 'Nastawienie', 'Szansa błędu', 'Stan'], rows)}</div>`;
   }
 
   // ---- warunki rajdu: trasa, nawierzchnia, pogoda
@@ -447,6 +472,54 @@
   const conditions = (r) => { const t = traits(r); return `<small>${t.route} · ${t.surface} · ${t.weather}</small>`; };
   const conditionCells = (r) => { const t = traits(r); return `<div class="cells three">${[['TRASA', t.route], ['NAWIERZCHNIA', t.surface], ['POGODA', t.weather]].map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>`; };
 
+  // ---- karta zgłoszenia: kierowca, pilot, samochód, zespół
+  // [grupa, [element, ustawienie seryjne]]
+  const CAR_PARTS = [
+    ['Zawieszenie', [['Twardość przód', 'seryjna'], ['Twardość tył', 'seryjna'], ['Prześwit', 'seryjny'], ['Stabilizatory', 'seryjne']]],
+    ['Geometria', [['Zbieżność', 'fabryczna'], ['Pochylenie kół', 'fabryczne']]],
+    ['Napęd', [['Przełożenia skrzyni', 'seryjne'], ['Przełożenie główne', 'seryjne'], ['Dyferencjał', 'otwarty']]],
+    ['Hamulce', [['Balans przód/tył', 'fabryczny'], ['Klocki', 'seryjne'], ['Hamulec ręczny', 'linkowy']]],
+    ['Silnik', [['Mapa zapłonu', 'seryjna'], ['Ogranicznik obrotów', 'seryjny'], ['Chłodzenie', 'seryjne']]],
+    ['Kierownica i nadwozie', [['Przełożenie kierownicze', 'seryjne'], ['Ilość paliwa', 'pełny bak'], ['Koło zapasowe', 'w bagażniku'], ['Osłona silnika', 'brak'], ['Dodatkowe światła', 'brak']]]
+  ];
+  function carTab(e) {
+    const car = carById(e.car), s = e.setup, u = E.unlocks(licensed(0) ? 9 : drv(0).done);
+    const b = (k, v, label, on) => btn('set', `${e.driver}|${k}|${v}`, label, on, started(e));
+    const press = u.pressure ? `<div class="btns">${b('press', -1, '−')}<span class="value">${num(s.pressure)} bar</span>${b('press', 1, '+')}</div>` : locked();
+    const fixed = CAR_PARTS.map(([group, list]) => `<div>${table([group, 'Ustawienie'], list.map(([a, v]) => [a, `<span class="fixed">${v}</span>`]))}</div>`).join('');
+    return `<p><strong>${esc(car.name)}</strong> · ${car.klasa} · ${car.rok} · auto cywilne</p>
+      <h3 class="sub">Do zmiany</h3><strong>Opony</strong><div class="btns">${['summer', 'winter'].map((t) => b('tyre', t, `${t === 'summer' ? 'Letnie' : 'Zimowe'} ${num(car.tyres[t])}%`, s.tyre === t)).join('')}</div>
+      <strong>Ciśnienie</strong>${press}
+      <h3 class="sub">Zablokowane w aucie cywilnym</h3><div class="skills">${fixed}</div>`;
+  }
+  function driverTab(e) {
+    const i = e.driver, d = drv(i), s = e.setup;
+    const all = levels(Math.max(maxAggr(i), s.aggr)).map((a) => btn('set', `${i}|aggr|${a}`, a, s.aggr === a && !s.plan, started(e))).join('');
+    return `<p>${riderLink(d.name)} · overall ${START_OVERALL} · ${experienceMain(i)}</p>
+      <h3 class="sub">Strategia: wszystkie próby</h3><div class="btns">${all}</div><p>${odds(s.aggr, TYPES[e.type].stages[0].km)} ${experienceAt(i, s.aggr)}</p>
+      <h3 class="sub">Strategia na każdą próbę</h3>${planEditor(e)}<p><small>${nextLevel(i)} Domyślne nastawienie kierowcy zmienisz na jego karcie.</small></p>`;
+  }
+  function pilotTab(e) {
+    const i = e.driver, u = E.unlocks(licensed(i) ? 9 : drv(i).done), s = e.setup;
+    const b = (v, label) => btn('set', `${i}|pilot|${v}`, label, s.pilot === v, started(e));
+    let pilot = locked();
+    if (i === 0 && licensed(0)) pilot = none(S.pilot ? `${esc(S.pilot)}, pełny opis trasy` : 'Wybierz pilota na Pulpicie.');
+    else if (i === 0 && u.friend) pilot = `<div class="btns">${b('none', 'Bez pilota')}${u.notes ? b('notes', `${FRIEND_NAME} z opisem`) : b('friend', FRIEND_NAME)}</div>`;
+    return `<h3 class="sub">Kto siedzi obok</h3>${pilot}<h3 class="sub">Zadania pilota</h3>${locked(3)}`;
+  }
+  function teamTab(e) {
+    const car = carById(e.car), cost = costItems(e.driver, e.type, car), prizes = TYPES[e.type].prizes;
+    return `<p>${teamLink(S.team)} · w kasie ${zl(S.money)}</p>
+      ${kv([['Załoga', riderLink(drv(e.driver).name) + (e.setup.pilot === 'none' ? '' : ' + pilot')], ['Auto', esc(car.name)], ['Nagrody', prizes.length ? `1. ${zl(prizes[0])}, 2. ${zl(prizes[1])}, 3. ${zl(prizes[2])}, 4–10. ${zl(prizes[3])}` : 'brak']])}
+      <h3 class="sub">Koszt startu (opłacony)</h3>${table(['Pozycja', 'Kwota'], cost.map(([a, x]) => [a, zl(x)]).concat([['<strong>razem</strong>', `<strong>${zl(cost.reduce((a, x) => a + x[1], 0))}</strong>`]]))}
+      <h3 class="sub">Serwis i mechanicy</h3>${locked(2)}`;
+  }
+  function entryCard(e) {
+    const tabs = [['driver', 'Kierowca'], ['pilot', 'Pilot'], ['car', 'Samochód'], ['team', 'Zespół']];
+    const body = { driver: driverTab, pilot: pilotTab, car: carTab, team: teamTab }[etab](e);
+    return `<p><small>Możesz nic nie zmieniać: samo zgłoszenie wystarcza.</small></p>${tabbar(tabs, etab, 'etab')}${body}`;
+  }
+
   // ---- nastawienie między próbami
   // Liczby dla analityka: ile daje czysty przejazd względem nastawienia 5 i jak często coś pójdzie źle.
   function odds(a, km, wear = true) {
@@ -460,11 +533,11 @@
     // Zmiana dotyczy prób, na które załoga jeszcze nie ruszyła.
     const n = me.findIndex((_, k) => Date.now() < myStart(e, k));
     if (n < 0) return '';
-    const max = E.unlocks(licensed(e.driver) ? 9 : drv(e.driver).done).maxAggr, now = me[n].aggr;
+    const now = me[n].aggr, max = Math.max(maxAggr(e.driver), now);
     const buttons = Array.from({ length: max }, (_, k) => btn('attitude', `${e.driver}|${k + 1}`, k + 1, now === k + 1)).join('');
     return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span><span>ryzyko ${risk(now)}</span></div>
       <p class="odds">${odds(now, st.km)} ${experienceAt(e.driver, now)}</p>
-      <div class="btns">${buttons}</div><p class="plan">${me.map((p, k) => `<span class="${k < n ? '' : 'next'}">P${k + 1}: ${p.aggr}</span>`).join('')}</p></div>`;
+      <p><small>Jedno kliknięcie ustawia wszystkie pozostałe próby; niżej zmienisz każdą osobno.</small></p><div class="btns">${buttons}</div>${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
   }
 
   // ---- rajd na żywo
@@ -557,9 +630,9 @@
     const e = ownEntry(r);
     if (e) {
       const me = run(e), ctx = { type, seed: e.seed, start: e.start, car: e.car, tyre: e.setup.tyre, state: e.setup.tyreState, pressure: e.setup.pressure, crew: e.setup.pilot };
-      const items = started(e) ? [TELE, ODC, GEN, LIST, ROUTE] : [['prep', 'Strategia na start'], LIST, ROUTE];
+      const items = started(e) ? [TELE, ODC, GEN, LIST, ROUTE] : [['prep', 'Karta zgłoszenia'], LIST, ROUTE];
       return all + view(title, raceHead(e) + conditionCells(r), items, (t) =>
-        t === 'prep' ? strategy('Możesz nic nie zmieniać', e.driver, e) : t === 'list' ? startList(r) : t === 'route' ? route(type, r)
+        t === 'prep' ? entryCard(e) : t === 'list' ? startList(r) : t === 'route' ? route(type, r)
           : stagesView(t, ctx, me, fieldOf(e), drv(e.driver).name, t === 'tele' ? attitude(e, me) : ''));
     }
     if (c.locked) return all + panel(title, `<div class="big clk">${timer(r.at)}</div>` + locked(3), true);
@@ -911,7 +984,8 @@
     if (blocker(who, r)) return;
     const car = freeCar(type, r.at), d = drv(who);
     const wheels = carSetup(car);
-    const setup = Object.assign({}, d.setup, wheels, { tyreState: car.tyres[wheels.tyre], model: 2 });
+    const setup = Object.assign({}, d.setup, wheels, { aggr: Math.min(d.setup.aggr, maxAggr(who)), tyreState: car.tyres[wheels.tyre], model: 2 });
+    delete setup.plan;
     if (who === 0 && licensed(0)) setup.pilot = S.pilot ? 'notes' : 'none';
     else if (setup.pilot === 'friend' && E.unlocks(d.done).notes) setup.pilot = 'notes';
     pay(`${d.name}: start, ${r.name}`, -costOf(who, type, car));
@@ -952,6 +1026,17 @@
   });
   // Logo zmniejszamy w przeglądarce do 128 px, żeby zmieściło się w zapisie.
   app.addEventListener('change', (ev) => {
+    const plan = ev.target.dataset && ev.target.dataset.plan;
+    if (plan) {
+      const [i, k] = plan.split('|').map(Number), e = entryOf(i);
+      // Próby, które już ruszyły, zostają bez zmian.
+      if (e && Date.now() < myStart(e, k)) {
+        e.setup.plan = TYPES[e.type].stages.map((_, n) => (e.setup.plan && e.setup.plan[n]) || e.setup.aggr);
+        e.setup.plan[k] = Math.min(Number(ev.target.value), maxAggr(i));
+        save();
+      }
+      ev.target.blur(); render(); return;
+    }
     const file = ev.target.id === 'logo' && ev.target.files[0];
     if (!file) return;
     const url = URL.createObjectURL(file), img = new Image();
@@ -1040,6 +1125,7 @@
       }
       stageSel = null;
     }
+    if (act === 'etab') etab = val;
     if (act === 'ack') { if (val === 'intro') S.seenIntro = true; else S.seenLicence = true; window.scrollTo(0, 0); }
     if (act === 'close') { stageSel = null; finishRally(Number(val)); }
     if (act === 'hire' && licensed(0) && !S.pilot) S.pilot = val;
