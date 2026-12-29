@@ -31,6 +31,31 @@
     });
   }
 
+  // ---- świat botów: zespoły i karty zawodników (dane robocze, zmyślone)
+  // [nazwa, miasto, kim są, skąd, dlaczego rajdy, ilu zawodników]
+  const TEAMS = [
+    ['Garaż Pod Lipą', 'Kraków', 'Trzech sąsiadów i jeden kanał w garażu.', 'Nowa Huta', 'Bo sobota na placu jest tańsza niż terapia.', 3],
+    ['Solny Team', 'Wieliczka', 'Ekipa z warsztatu blacharskiego.', 'Wieliczka', 'Chcą sprawdzić w boju to, co sami klepią.', 3],
+    ['Tarnina Rally', 'Tarnów', 'Rodzinny zespół: rodzeństwo i kuzyni.', 'okolice Tarnowa', 'Dziadek jeździł, więc teraz kolej na nich.', 3],
+    ['Bieg Wsteczny', 'Bochnia', 'Koledzy z technikum samochodowego.', 'Bochnia', 'Żeby w końcu przestać jeździć w grach.', 3],
+    ['Klub Pachołka', 'Skawina', 'Amatorzy, którzy nie biorą się zbyt poważnie.', 'Skawina', 'Dla zabawy i kiełbasy po rajdzie.', 2],
+    ['Podgórze Motorsport', 'Kraków', 'Mały zespół z dużymi planami.', 'Podgórze', 'Celują w oficjalne cykle.', 3],
+    ['Myśliborki Sport', 'Myślenice', 'Górale od ciasnych nawrotów.', 'Myślenice', 'Kręte drogi mają pod domem.', 3],
+    ['Nocna Zmiana', 'Niepołomice', 'Ludzie z trzech zmian w jednej fabryce.', 'Niepołomice', 'Po nocce nic tak nie budzi jak ręczny.', 3],
+    ['Żwirownia Crew', 'Krzeszowice', 'Fani szutru i błota.', 'Krzeszowice', 'Im bardziej sypie spod kół, tym lepiej.', 3],
+    ['Agrafka Racing', 'Tyniec', 'Analitycy z arkuszami i stoperem.', 'Tyniec', 'Chcą udowodnić, że liczby wygrywają z brawurą.', 3]
+  ];
+  const AGES = [19, 22, 24, 27, 29, 31, 34, 38, 43, 51];
+  function hashText(t) { return Array.from(t).reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7); }
+  const teams = () => TEAMS.map(([name, city, who, from, why]) => ({ name, city, who, from, why }));
+  // Zawodnik idx (0–28): zespół, wiek, miasto i przejechane dotąd km.
+  function profile(idx, name) {
+    let k = idx, t = 0;
+    while (k >= TEAMS[t][5]) { k -= TEAMS[t][5]; t++; }
+    const r = E.rng(hashText(name));
+    return { team: TEAMS[t][0], city: TEAMS[t][1], age: AGES[Math.floor(r() * AGES.length)], km: Math.round(Math.pow(r(), 2) * 600) };
+  }
+
   // ---- komentarze (bez form męskich i żeńskich)
   const C = {
     win: ['Weszło idealnie. Nie ruszam niczego.', 'Każdy nawrót jak po sznurku.', 'To był ten przejazd. Proszę o powtórkę.', 'Ręczny, gaz, meta. Tak to ma wyglądać.', 'Czuć było każdy centymetr asfaltu.', 'Nie pytajcie jak. Nie mam pojęcia.', 'Dziś auto jedzie samo.', 'Czysto i szybko. Rzadki zestaw.'],
@@ -78,6 +103,6 @@
     return s;
   }
 
-  const api = { CARS, field, slots, classOf, comments, COMMENTS: C };
+  const api = { CARS, field, slots, classOf, comments, COMMENTS: C, teams, profile };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);

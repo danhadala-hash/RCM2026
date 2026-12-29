@@ -102,13 +102,9 @@ tr.me .us{color:inherit}
 input[type=search]{max-width:420px}
 .odds{margin:4px 0;font-size:11px}
 .skill{display:flex;align-items:center;gap:6px;justify-content:flex-end}
-.skill .bar{width:54px}
 .skill b{min-width:10px;text-align:right}
 .skill.good b{color:var(--accent)}
-.skill.good .bar span{background:var(--accent)}
-.skill.bad b,.skill.bad .bar span{color:var(--muted)}
-.skill .bar span{background:var(--muted)}
-.skill.good .bar span{background:var(--accent)}
+.skill.bad b{color:var(--muted)}
 .cells.three{grid-template-columns:repeat(3,1fr);margin:6px 0}
 .offers{border:1px solid var(--line);padding:6px;margin:6px 0;min-width:0}
 .offers legend{padding:0 4px}
@@ -117,6 +113,15 @@ input[type=search]{max-width:420px}
 .offers label.offer:has(input:checked){border-color:var(--accent);background:var(--head)}
 .offer span{display:flex;flex-direction:column;gap:2px}
 .offer small{color:var(--muted)}
+.who-head{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.who-head p{margin:2px 0}
+.logo{flex:none;object-fit:contain}
+textarea{width:100%;box-sizing:border-box;background:var(--field);color:var(--text);border:1px solid var(--line);font:inherit;padding:4px 6px;resize:vertical}
+td .link{white-space:nowrap}
+.used{border:1px solid #3a4247;background:#0b0d0e;padding:4px 6px;margin:6px 0}
+.used small{display:block;font-size:9px;color:#8b979d}
+.used b{font-size:12px}
+.wide-table.scroll{max-height:420px;overflow:auto}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}

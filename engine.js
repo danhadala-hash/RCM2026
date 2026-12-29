@@ -5,7 +5,7 @@
   const DEFAULTS = { pace: 60, baseCost: 1000, damageExtra: 100 };
   const IDEAL = { summer: 2.0, winter: 2.3 };
   const ERR = [2, 3, 4, 6, 8, 12, 16, 22, 32, 45, 55, 65, 74, 82, 90]; // %, nastawienie 1..15
-  const NAMES = ['M. Baran','P. Zięba','K. Wrona','T. Gajda','R. Sowa','A. Kulesza','J. Mazur','D. Lis','W. Ptak','G. Kurek','S. Bielak','Ł. Dudek','H. Sroka','B. Kania','N. Wilk','C. Ryba','E. Jastrząb','F. Borsuk','I. Kos','L. Czapla','O. Kruk','U. Szpak','Z. Gil','M. Sikora','P. Żuk','K. Bąk','T. Łoś','R. Wróbel','A. Cietrzew'];
+  const NAMES = ['Marcin Baran','Piotr Zięba','Karolina Wrona','Tomasz Gajda','Rafał Sowa','Adam Kulesza','Jakub Mazur','Dawid Lis','Wojciech Ptak','Grzegorz Kurek','Szymon Bielak','Łukasz Dudek','Hubert Sroka','Bartosz Kania','Natalia Wilk','Cezary Ryba','Ewa Jastrząb','Filip Borsuk','Igor Kos','Lena Czapla','Oskar Kruk','Urszula Szpak','Zbigniew Gil','Mateusz Sikora','Paweł Żuk','Kamil Bąk','Tymon Łoś','Robert Wróbel','Anna Cietrzew'];
 
   function rng(seed) {
     let a = seed >>> 0;
