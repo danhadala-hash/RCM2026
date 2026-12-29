@@ -78,34 +78,25 @@ form label{max-width:360px}
 .col>button{align-self:flex-start}
 .value{font-size:15px;font-weight:800;align-self:center;padding:0 6px}
 .who{display:block;font-weight:800;margin-top:4px}
-.team{display:flex;flex-direction:column;gap:6px}
-h3.group{margin:4px 0 0;font-size:11px;letter-spacing:.8px;text-transform:uppercase;border-bottom:1px solid var(--accent)}
-.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-.person{background:var(--panel);border:1px solid var(--line);padding-bottom:4px}
-.person header{display:flex;justify-content:space-between;background:var(--head);padding:3px 8px;font-size:10px;font-weight:700;letter-spacing:.6px}
-.person header em{font-style:normal;color:var(--accent)}
-.person h3{margin:5px 8px;font-size:15px;text-transform:uppercase}
-.person .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px 4px}
-.stats small{display:block;font-size:9px;font-weight:700;color:var(--muted)}
-.stats b{font-size:13px}
-.person>small,.person>.bar{margin:0 8px}
-.person>small{display:block}
-.person .btns{margin:6px 8px 2px}
-.person.off{display:flex;align-items:center;justify-content:center;min-height:56px;background:transparent;border:1px dashed var(--line);color:var(--muted);font-weight:700;font-size:11px;letter-spacing:1.5px}
-.beside{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px;align-items:start}
-.strategy{border:1px solid var(--accent);padding:6px 8px}
-.strategy h3{margin:0 0 4px;font-size:11px;text-transform:uppercase}
-.strategy .btns button{min-width:30px}
-@media(max-width:1000px){.beside{grid-template-columns:minmax(0,1fr)}}
+.t,td.t{font-family:'Roboto Mono',monospace;font-variant-numeric:tabular-nums}
+.journal tr.group th{background:var(--head);color:var(--text);padding:4px 6px}
+.journal tr.off td{color:var(--muted);font-size:10px;letter-spacing:1.5px}
+.skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.skills td:last-child{text-align:right;color:var(--muted)}
 .sub{margin:10px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
 .wide-table{overflow-x:auto}
 .wide-table td{white-space:nowrap}
-.wide-table td:nth-child(8){white-space:normal;min-width:190px;color:var(--muted)}
+.wide-table td:nth-child(11){white-space:normal;min-width:190px;color:var(--muted)}
 .us{color:var(--accent)}
 tr.me .us{color:inherit}
 .stat.next{align-items:flex-start;min-width:200px}
 .stat.next strong{font-size:13px}
 .stat.next button{font-weight:500;min-height:18px}
+.beside{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:8px;align-items:start}
+.strategy{border:1px solid var(--accent);padding:6px 8px}
+.strategy h3{margin:0 0 4px;font-size:11px;text-transform:uppercase}
+.strategy .btns button{min-width:30px}
+@media(max-width:1000px){.beside{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}

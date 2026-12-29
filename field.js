@@ -68,6 +68,14 @@
     });
   }
 
-  const api = { CARS, field, classOf, comments, COMMENTS: C };
+  // Numery startowe 1..30 losowane osobno dla każdego rajdu; indeks 29 to nasz kierowca.
+  // Załogi ruszają na próbę w kolejności numerów, co `interval` sekund.
+  function slots(seed) {
+    const r = E.rng((seed ^ 0x6c8e9cf5) >>> 0), s = Array.from({ length: 30 }, (_, i) => i);
+    for (let i = 29; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [s[i], s[j]] = [s[j], s[i]]; }
+    return s;
+  }
+
+  const api = { CARS, field, slots, classOf, comments, COMMENTS: C };
   if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
 })(this);
