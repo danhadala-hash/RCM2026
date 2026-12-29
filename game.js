@@ -198,7 +198,14 @@
   };
   // Zakończone i trwające rundy: doba wstecz, a rzadsze poziomy po sześć ostatnich.
   const recent = () => schedule(Date.now() - 80 * HOUR, Date.now()).filter((r) => Date.now() - r.at <= Math.max(24, TYPES[r.type].every * 6) * HOUR);
-  const run = (e) => E.runPlayer((e.seed + e.driver * 101) >>> 0, e.setup, TYPES[e.type].stages, carById(e.car) ? carById(e.car).factor : 0);
+  // Próby są w KJS i SKJS; od rajdów okręgowych jedzie się odcinki specjalne (OS).
+  const isPr = (type) => type === 'KJS' || type === 'SKJS';
+  const unit = (type) => isPr(type) ? 'Próba' : 'OS';
+  const unitShort = (type) => isPr(type) ? 'PR' : 'OS';
+  const unitGen = (type) => isPr(type) ? 'próby' : 'OS';
+  const unitAfter = (type) => isPr(type) ? 'próbie' : 'OS';
+  const incident = (err) => err ? `+${err.sec} s · ${ERR_NAMES[err.type]}` : '—';
+  const run = (e) => E.runPlayer((e.seed + e.driver * 101) >>> 0, e.setup, TYPES[e.type].stages, (carById(e.car) ? carById(e.car).factor : 0) + (e.setup.bonus || 0));
   const stageRows = (me, bots, i, name) => bots.map((b, idx) => ({ name: b.name, total: b.times[i], me: false, idx, err: b.errs[i] })).concat(me ? [{ name, total: me[i].time, me: true, idx: 29, err: me[i].err, state: me[i].tyreState, aggr: me[i].aggr }] : []).sort((a, b) => a.total - b.total);
   const general = (me, bots, n, name) => bots.map((b, idx) => ({ idx, name: b.name, total: b.times.slice(0, n).reduce((a, t) => a + t, 0), me: false }))
     .concat(me ? [{ idx: 29, name, total: me.slice(0, n).reduce((a, p) => a + p.time, 0), me: true }] : []).sort((a, b) => a.total - b.total);
@@ -222,7 +229,7 @@
   const botIndex = (name) => F.botIndex(name);
   function riderInfo(name) {
     const i = ownDriver(name);
-    if (i >= 0) return { name, me: i, team: S.team, age: drv(i).age, city: drv(i).city, km: drv(i).km, overall: START_OVERALL, rep: reputation };
+    if (i >= 0) return { name, me: i, team: S.team, age: drv(i).age, city: drv(i).city, km: drv(i).km, overall: overallOf(i), rep: reputation };
     const idx = botIndex(name), p = F.profile(idx, name);
     return { name, me: null, team: p.team, age: p.age, city: p.city, km: p.km, overall: p.overall || START_OVERALL, rep: p.rep || reputation };
   }
@@ -281,7 +288,7 @@
   // ---- użyta strategia i dane do analizy (tylko własny zespół)
   const crewLabel = (c) => c === 'none' ? 'bez pilota' : c === 'friend' ? 'pilot bez opisu' : c ? 'pilot z opisem' : '—';
   const tyreLabel = (t) => t === 'winter' ? 'zimowe' : 'letnie';
-  const usedStrategy = (ctx, p) => [`nastawienie: ${attName(p.aggr).toLowerCase()}`, `opony ${tyreLabel(ctx.tyre)}${p.tyreState != null ? ' ' + num(p.tyreState) + '% po próbie' : ''}`,
+  const usedStrategy = (ctx, p) => [`nastawienie: ${attName(p.aggr).toLowerCase()}`, `opony ${tyreLabel(ctx.tyre)}${p.tyreState != null ? ' ' + num(p.tyreState) + '% po ' + unitAfter(ctx.type) : ''}`,
     ctx.pressure ? `ciśnienie ${num(ctx.pressure)} bar` : 'ciśnienie —', crewLabel(ctx.crew), `auto ${vehLink('own:' + ctx.car)}`].join(' · ');
 
   // Jeden wiersz na każdą przejechaną próbę: wszystko, co da się później porównać.
@@ -298,21 +305,21 @@
     const groups = new Map();
     rows.forEach((x) => { const g = key(x); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); });
     const avg = (list, f) => list.reduce((a, x) => a + f(x), 0) / list.length;
-    return `<div class="wide-table">${table([label, 'Próby', 'Śr. miejsce', 'Strata s/km', 'Błędy', 'Kary łącznie'], Array.from(groups).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'pl', { numeric: true }))
+    return `<div class="wide-table">${table([label, 'Przejazdy', 'Śr. miejsce', 'Strata s/km', 'Błędy', 'Kary łącznie'], Array.from(groups).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'pl', { numeric: true }))
       .map(([g, list]) => [show(g), list.length, num(avg(list, (x) => x.place)), num(avg(list, (x) => x.lost / x.km)), Math.round(avg(list, (x) => x.p.err ? 100 : 0)) + '%', list.reduce((a, x) => a + (x.p.err ? x.p.err.sec : 0), 0) + ' s']))}</div>`;
   }
   const ERR_NAMES = { pacholek: 'pachołek', przestrzelenie: 'przestrzelenie', obrot: 'obrót', uszkodzenie: 'uszkodzenie' };
   function analysis(match) {
     const rows = stageData(match);
-    if (!rows.length) return panel('Analiza prób · widzisz ją tylko Ty', none('Dane pojawią się po pierwszym zamkniętym meldunku.'), true);
-    const all = `<div class="wide-table scroll">${table(['Kiedy', 'Rajd', 'PR', 'Kierowca', 'Auto', 'Trasa', 'Nawierzchnia', 'Pogoda', 'Nast.', 'Opony', 'Ciśn.', 'Pilot', 'Czas', 'Strata', 'Msc', 'Błąd'],
-      rows.slice(0, 200).map((x) => [x.at ? when(x.at) : '—', link('rally', 'p' + x.l.k, esc(x.l.name)), x.n + 1, esc(drv(x.l.driver).name), vehLink('own:' + x.l.car), x.t.route, x.t.surface, x.t.weather, attName(x.aggr),
+    if (!rows.length) return panel('Analiza przejazdów · widzisz ją tylko Ty', none('Dane pojawią się po pierwszym zamkniętym meldunku.'), true);
+    const all = `<div class="wide-table scroll">${table(['Kiedy', 'Rajd', 'Odcinek', 'Kierowca', 'Auto', 'Trasa', 'Nawierzchnia', 'Pogoda', 'Nast.', 'Opony', 'Ciśn.', 'Pilot', 'Czas', 'Strata', 'Msc', 'Błąd'],
+      rows.slice(0, 200).map((x) => [x.at ? when(x.at) : '—', link('rally', 'p' + x.l.k, esc(x.l.name)), `${unit(x.l.type)} ${x.n + 1}`, esc(drv(x.l.driver).name), vehLink('own:' + x.l.car), x.t.route, x.t.surface, x.t.weather, attName(x.aggr),
         `${tyreLabel(x.l.tyre)} ${num(x.p.tyreState)}%`, x.l.pressure ? num(x.l.pressure) : '—', crewLabel(x.l.crewPilot), `<span class="t">${fmt(x.p.time)}</span>`, `<span class="t">${x.lost ? gap(x.lost) : '—'}</span>`, x.place + '/30',
         x.p.err ? `${ERR_NAMES[x.p.err.type]} +${x.p.err.sec} s` : '—']))}</div>`;
-    return panel('Analiza prób · widzisz ją tylko Ty', `<h3 class="sub">Według nastawienia</h3>${summary('Nastawienie', rows, (x) => x.aggr, attName)}
+    return panel('Analiza przejazdów · widzisz ją tylko Ty', `<h3 class="sub">Według nastawienia</h3>${summary('Nastawienie', rows, (x) => x.aggr, attName)}
       <h3 class="sub">Według nawierzchni</h3>${summary('Nawierzchnia', rows, (x) => x.t.surface)}
       <h3 class="sub">Według opon</h3>${summary('Opony', rows, (x) => tyreLabel(x.l.tyre))}
-      <h3 class="sub">Wszystkie próby${rows.length > 200 ? ' (200 najnowszych)' : ''}</h3>${all}`, true);
+      <h3 class="sub">Wszystkie przejazdy${rows.length > 200 ? ' (200 najnowszych)' : ''}</h3>${all}`, true);
   }
 
   // ---- odprawy
@@ -400,15 +407,16 @@
     return rows.map((x, k) => Object.assign(x, { said: said[k] }));
   }
   function stageTable(rows, numbers, metaAt) {
-    return `<div class="wide-table comments">${table(['M', 'Nr', 'Kierowca', 'Klasa', 'Auto', 'Opony', 'Mieszanka', 'Na mecie', 'Czas', 'Strata', 'Komentarz'], rows.map((x, i) => {
+    return `<div class="wide-table comments">${table(['M', 'Nr', 'Kierowca', 'Klasa', 'Auto', 'Opony', 'Mieszanka', 'Na mecie', 'Czas', 'Strata', 'Komentarz', 'Strata na zdarzeniu'], rows.map((x, i) => {
       const c = x.crew, who = riderLink(x.name);
-      return [i + 1, numbers[x.idx] + 1, who, c.klasa, vehLink(c.key), `${c.tyre} ${Math.round(x.me && x.state != null ? x.state : c.state)}%`, c.compound, metaAt ? clock(metaAt(x)) : '—', `<span class="t">${fmt(x.total)}</span>`, `<span class="t">${i ? behind(x.total, rows[0].total) : ''}</span>`, x.said];
+      return [i + 1, numbers[x.idx] + 1, who, c.klasa, vehLink(c.key), `${c.tyre} ${Math.round(x.me && x.state != null ? x.state : c.state)}%`, c.compound, metaAt ? clock(metaAt(x)) : '—', `<span class="t">${fmt(x.total)}</span>`, `<span class="t">${i ? behind(x.total, rows[0].total) : ''}</span>`, x.said, x.err ? `<span class="t lost">${incident(x.err)}</span>` : '—'];
     }))}</div>`;
   }
 
+  let curType = 'KJS';
   function chart(title, values, label, max, sel, act, mode) {
     const n = values.length || 1, slots = Math.max(6, n), step = 320 / slots;
-    const bars = values.map((v, i) => { const h = Math.max(2, v / (max || 1) * 90); return `<rect x="${i * step + 6}" y="${110 - h}" width="${step - 12}" height="${h}" fill="${sel === i ? '#ffb000' : '#5fd38d'}"/><text x="${i * step + step / 2}" y="${104 - h}">${label(v)}</text><text x="${i * step + step / 2}" y="125">P${i + 1}</text>`; }).join('');
+    const bars = values.map((v, i) => { const h = Math.max(2, v / (max || 1) * 90); return `<rect x="${i * step + 6}" y="${110 - h}" width="${step - 12}" height="${h}" fill="${sel === i ? '#ffb000' : '#5fd38d'}"/><text x="${i * step + step / 2}" y="${104 - h}">${label(v)}</text><text x="${i * step + step / 2}" y="125">${unitShort(curType)}${i + 1}</text>`; }).join('');
     return `<figure><figcaption><span>${title}</span><span>${btn(act, 'place', 'Miejsce', mode === 'place')}${btn(act, 'gap', 'Strata [s]', mode === 'gap')}</span></figcaption><svg viewBox="0 0 320 130" role="img" aria-label="${title}">${[20, 50, 80, 110].map((y) => `<line x1="0" x2="320" y1="${y}" y2="${y}"/>`).join('')}${bars}</svg></figure>`;
   }
   function telemetry(type, me, bots, n, i, name, said, arrived, side, ctx) {
@@ -422,12 +430,13 @@
       const places = lists.map(placeIn), gaps = lists.map((l) => l.find((x) => x.me).total - l[0].total);
       return mode === 'place' ? chart(title, places.map((x) => 31 - x), (v) => 31 - v, 30, i, act, mode) : chart(title, gaps, num, Math.max(1, ...gaps), i, act, mode);
     };
+    curType = type;
     const done = Array.from({ length: n }, (_, k) => k);
-    return `<div class="tele"><div class="tele-head"><span>TELEMETRIA · PRÓBA ${i + 1} · ${num(st.km)} km</span><span>${esc(name)}</span></div>
-      <div class="cells">${cell('CZAS', fmt(p.time))}${cell('MSC OS', place + '/' + rows.length)}${cell('STRATA', behind(p.time, rows[0].total))}${cell('ŚR. PRĘDKOŚĆ', num(st.km / p.time * 3600) + ' km/h')}${cell('KARA', p.err ? '+' + p.err.sec + ' s' : '0 s')}${p.aggr ? cell('NASTAWIENIE', attName(p.aggr)) : ''}${p.tyreState != null ? cell('OPONY', num(p.tyreState) + '%') : ''}${cell('MSC GEN', placeIn(genAt(i)) + '/' + genAt(i).length)}</div>
-      <div class="used"><small>UŻYTA STRATEGIA · PRÓBA ${i + 1}</small><b>${usedStrategy(ctx, p)}</b></div>
-      <div class="charts">${graph('PRÓBY', done.map(stageAt), chartOs, 'chartOs')}${graph('GENERALKA', done.map(genAt), chartGen, 'chartGen')}</div>
-      <p class="radio">KOMENTARZ NA MECIE: „${said}”</p>${side}</div>`;
+    return `<div class="tele"><div class="tele-head"><span>TELEMETRIA · ${unit(type).toUpperCase()} ${i + 1} · ${num(st.km)} km</span><span>${esc(name)}</span></div>
+      <div class="cells">${cell('CZAS', fmt(p.time))}${cell('MSC ' + unitShort(type), place + '/' + rows.length)}${cell('STRATA', behind(p.time, rows[0].total))}${cell('ŚR. PRĘDKOŚĆ', num(st.km / p.time * 3600) + ' km/h')}${cell('KARA', p.err ? '+' + p.err.sec + ' s' : '0 s')}${p.aggr ? cell('NASTAWIENIE', attName(p.aggr)) : ''}${p.tyreState != null ? cell('OPONY', num(p.tyreState) + '%') : ''}${cell('MSC GEN', placeIn(genAt(i)) + '/' + genAt(i).length)}</div>
+      <div class="used"><small>UŻYTA STRATEGIA · ${unit(type).toUpperCase()} ${i + 1}</small><b>${usedStrategy(ctx, p)}</b></div>
+      <div class="charts">${graph(isPr(type) ? 'PRÓBY' : 'ODCINKI', done.map(stageAt), chartOs, 'chartOs')}${graph('GENERALKA', done.map(genAt), chartGen, 'chartGen')}</div>
+      <p class="radio">KOMENTARZ NA MECIE: „${said}”${p.err ? ` <span class="lost">${incident(p.err)}</span>` : ''}</p>${side}</div>`;
   }
   const tabbar = (items, current, act) => `<div class="tabs">${items.map(([k, v]) => btn(act, k, v, k === current)).join('')}</div>`;
   // Jedna zakładka rajdu: telemetria, klasyfikacja odcinka albo generalna.
@@ -440,23 +449,23 @@
     const n = me ? me.filter((_, k) => arrived(29, k)).length : 0;
     const begun = TYPES[type].stages.filter((_, k) => !ctx.start || now >= stageStart(type, ctx.start, k)).length;
     const i = Math.min(stageSel != null ? stageSel : Math.max(0, begun - 1), total - 1);
-    const picker = `<div class="btns">${TYPES[type].stages.map((_, k) => btn('stage', k, `Próba ${k + 1}`, k === i)).join('')}</div>`;
+    const picker = `<div class="btns">${TYPES[type].stages.map((_, k) => btn('stage', k, `${unit(type)} ${k + 1}`, k === i)).join('')}</div>`;
     const box = (title, text) => `<div class="tele"><div class="tele-head"><span>${title}</span><span>${name ? esc(name) : ''}</span></div><p class="big">${text}</p>${side}</div>`;
     if (i >= begun) {
       const text = `Pierwsza załoga rusza o ${clock(stageStart(type, ctx.start, i))}.`;
-      return picker + (view === 'tele' ? box(`PRÓBA ${i + 1}`, text) : none(text));
+      return picker + (view === 'tele' ? box(`${unit(type).toUpperCase()} ${i + 1}`, text) : none(text));
     }
     const all = commented(ctx, me, bots, i, name), rows = all.filter((x) => arrived(x.idx, i)), ours = all.find((x) => x.me);
     if (view === 'tele') {
       if (arrived(29, i)) return picker + telemetry(type, me, bots, n, i, name, ours.said, arrived, side, ctx);
       const go = crewStart(ctx, slots[29], i);
-      return picker + box(`PRÓBA ${i + 1} · NR ${slots[29] + 1}`, now < go ? 'Start załogi o ' + clock(go) : 'Na trasie ' + running(go));
+      return picker + box(`${unit(type).toUpperCase()} ${i + 1} · NR ${slots[29] + 1}`, now < go ? 'Start załogi o ' + clock(go) : 'Na trasie ' + running(go));
     }
     const crews = all.length, waiting = ctx.start ? all.filter((x) => now < crewStart(ctx, slots[x.idx], i)).length : 0;
     const state = rows.length < crews ? `<p>Na mecie ${rows.length}/${crews} · na trasie ${crews - rows.length - waiting} · czeka na start ${waiting}</p>` : '';
     const list = view === 'gen' ? general(me, bots, i + 1, name).filter((x) => arrived(x.idx, i)) : rows;
     const content = !list.length ? none('Nikt jeszcze nie dojechał.') : view === 'gen' ? classTable(list) : stageTable(list, slots, ctx.start ? (x) => finishOf(x.idx, i) : null);
-    return picker + `<h3 class="sub">${view === 'gen' ? 'Generalna po próbie' : 'Klasyfikacja odcinka · próba'} ${i + 1}</h3>${state}${content}`;
+    return picker + `<h3 class="sub">${view === 'gen' ? 'Generalna po ' + unitAfter(type) : 'Klasyfikacja odcinka · ' + unit(type)} ${i + 1}</h3>${state}${content}`;
   }
 
   // ---- strategia: przed startem i domyślna
@@ -528,10 +537,10 @@
     const now = Date.now(), i = e.driver;
     const rows = TYPES[e.type].stages.map((st, k) => {
       const value = (e.setup.plan && e.setup.plan[k]) || e.setup.aggr, done = now >= myStart(e, k);
-      const select = done ? `<strong>${attName(value)}</strong>` : `<select data-plan="${i}|${k}" aria-label="Nastawienie na próbę ${k + 1}">${levels(i).map((a) => `<option value="${a}" ${a === snap(i, value) ? 'selected' : ''}>${attName(a)}</option>`).join('')}</select>`;
-      return [`Próba ${k + 1}`, num(st.km) + ' km', select, done ? 'wykonana' : 'przed startem'];
+      const select = done ? `<strong>${attName(value)}</strong>` : `<select data-plan="${i}|${k}" aria-label="Nastawienie: ${unit(e.type)} ${k + 1}">${levels(i).map((a) => `<option value="${a}" ${a === snap(i, value) ? 'selected' : ''}>${attName(a)}</option>`).join('')}</select>`;
+      return [`${unit(e.type)} ${k + 1}`, num(st.km) + ' km', select, done ? 'wykonana' : 'przed startem'];
     });
-    return `<div class="wide-table plan-table">${table(['Próba', 'Długość', 'Nastawienie', 'Status'], rows)}</div>`;
+    return `<div class="wide-table plan-table">${table(['Odcinek', 'Długość', 'Nastawienie', 'Status'], rows)}</div>`;
   }
 
   // ---- warunki rajdu: trasa, nawierzchnia, pogoda
@@ -578,9 +587,9 @@
   function driverTab(e) {
     const i = e.driver, d = drv(i), s = e.setup;
     const all = levels(i).map((a) => btn('set', `${i}|aggr|${a}`, attName(a), snap(i, s.aggr) === a && !s.plan, started(e))).join('');
-    return `<p>${riderLink(d.name)} · overall ${START_OVERALL} · ${experienceMain(i)}</p>
-      <h3 class="sub">Strategia: wszystkie próby</h3><div class="btns att">${all}</div>${scale()}<p>${experienceAt(i, s.aggr)}</p>
-      <h3 class="sub">Strategia na każdą próbę</h3>${planEditor(e)}<p><small>${nextLevel(i)} Domyślne nastawienie kierowcy zmienisz na jego karcie.</small></p>`;
+    return `<p>${riderLink(d.name)} · overall ${overallOf(i)} · ${experienceMain(i)}</p>
+      <h3 class="sub">Strategia: cały rajd</h3><div class="btns att">${all}</div>${scale()}<p>${experienceAt(i, s.aggr)}</p>
+      <h3 class="sub">Strategia na każdy odcinek</h3>${planEditor(e)}<p><small>${nextLevel(i)} Domyślne nastawienie kierowcy zmienisz na jego karcie.</small></p>`;
   }
   function pilotTab(e) {
     const i = e.driver, u = E.unlocks(licensed(i) ? 9 : drv(i).done), s = e.setup;
@@ -610,9 +619,9 @@
     if (n < 0) return '';
     const now = snap(e.driver, me[n].aggr);
     const buttons = levels(e.driver).map((a) => btn('attitude', `${e.driver}|${a}`, attName(a), now === a)).join('');
-    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD PRÓBY ${n + 1}</span></div>
+    return `<div class="strategy"><div class="tele-head"><span>STRATEGIA · NASTAWIENIE OD ${unitGen(e.type).toUpperCase()} ${n + 1}</span></div>
       <p class="odds">${experienceAt(e.driver, now)}</p>
-      <p><small>Jedno kliknięcie ustawia wszystkie pozostałe próby; niżej zmienisz każdą osobno.</small></p><div class="btns att">${buttons}</div>${scale()}${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
+      <p><small>Jedno kliknięcie ustawia całą resztę rajdu; niżej zmienisz każdy odcinek osobno.</small></p><div class="btns att">${buttons}</div>${scale()}${planEditor(e)}<p><small>${nextLevel(e.driver)}</small></p></div>`;
   }
 
   // ---- rajd na żywo
@@ -621,11 +630,11 @@
     const skip = `<button data-act="skip" data-val="${e.driver}">PRZEWIŃ (test)</button>`;
     if (finished(e)) {
       const all = general(me, fieldOf(e), total, name), p = placeIn(all);
-      return `<div class="big">Meta. ${p}/30</div><p>${kierowca(e.driver)}: ${fmt(all[p - 1].total)} · zwycięzca ${esc(all[0].name)} ${fmt(all[0].total)}</p><button class="main" data-act="close" data-val="${e.driver}">ZAMKNIJ MELDUNEK</button>`;
+      return `<div class="big">Meta. ${p}/30</div><p>${kierowca(e.driver)}: ${fmt(all[p - 1].total)} · zwycięzca ${esc(all[0].name)} ${fmt(all[0].total)}</p><button class="main" data-act="close" data-val="${e.driver}">PODSUMOWANIE RAJDU</button>`;
     }
     if (n === total) return `<p><strong>${kierowca(e.driver)} na mecie rajdu.</strong> Czekamy, aż dojedzie reszta stawki.</p>${skip}`;
     const go = myStart(e, n), when_ = !started(e) ? `Start rajdu ${when(e.at)}.` : '';
-    return `<p><strong>${kierowca(e.driver)} · nr ${F.slots(e.seed)[29] + 1}.</strong> ${when_} ${Date.now() < go ? `Start na próbę ${n + 1} o ${clock(go)}.` : `Na trasie próby ${n + 1}.`}</p>${skip}`;
+    return `<p><strong>${kierowca(e.driver)} · nr ${F.slots(e.seed)[29] + 1}.</strong> ${when_} ${Date.now() < go ? `${unit(e.type)} ${n + 1}: start o ${clock(go)}.` : `Na trasie ${unitGen(e.type)} ${n + 1}.`}</p>${skip}`;
   }
 
   // ---- lista rajdów
@@ -679,7 +688,7 @@
 
   function rallyDetails() {
     const back = (val, label) => `<div><button data-act="rally" data-val="${val}">‹ ${label}</button></div>`;
-    const route = (type, r) => { const t = traits(r); return table(['PR', 'km', 'Trasa', 'Nawierzchnia', 'Pogoda'], TYPES[type].stages.map((s, i) => [i + 1, num(s.km), t.route, t.surface, t.weather])); };
+    const route = (type, r) => { const t = traits(r); return table([unitShort(type), 'km', 'Trasa', 'Nawierzchnia', 'Pogoda'], TYPES[type].stages.map((s, i) => [i + 1, num(s.km), t.route, t.surface, t.weather])); };
     // Jedno okno rajdu: nagłówek i zakładki obok siebie.
     const view = (title, head, items, render) => {
       const current = items.some(([k]) => k === rtab) ? rtab : items[0][0];
@@ -690,12 +699,12 @@
     if (rallySel[0] === 'p') {
       const l = S.log[Number(rallySel.slice(1))];
       if (!l) return back('arch', 'Archiwum');
-      const r = { type: l.type, seed: l.seed, at: l.at || l.start || Date.now() };
+      const r = { type: l.type, seed: l.seed, at: l.at || l.start || Date.now(), name: l.name };
       const ours = [{ driver: l.driver, type: l.type, seed: l.seed, car: l.car, start: l.start || r.at, setup: { tyre: l.tyre, tyreState: l.stages ? l.stages[0].tyreState : 0 } }];
       const ctx = { type: l.type, seed: l.seed, start: l.start, car: l.car, tyre: l.tyre, pressure: l.pressure, crew: l.crewPilot };
-      const items = (l.stages ? [GEN, ODC, TELE] : []).concat([['list', 'Lista startowa'], ROUTE]);
+      const items = (l.stages ? [['sum', 'Podsumowanie'], GEN, ODC, TELE] : []).concat([['list', 'Lista startowa'], ROUTE]);
       return back('', 'Wszystkie rajdy') + view(`${TYPES[l.type].label} · ${esc(l.name)}: wyniki`, `<p><strong>${l.place}/30</strong> · ${kierowca(l.driver)}: ${fmt(l.total)}</p>${conditionCells(r)}`, items,
-        (t) => t === 'list' ? startList(r, ours) : t === 'route' ? route(l.type, r) : stagesView(t, ctx, l.stages, fieldOf(l), drv(l.driver).name));
+        (t) => t === 'sum' ? raceSummary(l) : t === 'list' ? startList(r, ours) : t === 'route' ? route(l.type, r) : stagesView(t, ctx, l.stages, fieldOf(l), drv(l.driver).name));
     }
     const archived = rallySel[0] === 'a';
     const [type, at] = (archived ? rallySel.slice(1) : rallySel).split('@');
@@ -717,7 +726,7 @@
     const km = c.stages.reduce((a, s) => a + s.km, 0);
     const entry = () => (S.drivers.length > 1 ? driverPick() : '') +
       (choice.length > 1 ? `<div class="btns">${choice.map((x) => btn('carpick', x.id, 'Auto: ' + esc(x.name), car && car.id === x.id)).join('')}</div>` : '') +
-      kv([['Start', when(r.at)], ['Próby', `${c.stages.length} × ${num(c.stages[0].km)} km`], ['Razem', num(km) + ' km'], ['Załóg', 30], ['Auto', car ? esc(car.name) : '—'], ['Nagrody', c.prizes.length ? `1. ${zl(c.prizes[0])}, 2. ${zl(c.prizes[1])}, 3. ${zl(c.prizes[2])}, 4–10. ${zl(c.prizes[3])}` : 'brak']]) +
+      kv([['Start', when(r.at)], [isPr(type) ? 'Próby' : 'Odcinki', `${c.stages.length} × ${num(c.stages[0].km)} km`], ['Razem', num(km) + ' km'], ['Załóg', 30], ['Auto', car ? esc(car.name) : '—'], ['Nagrody', c.prizes.length ? `1. ${zl(c.prizes[0])}, 2. ${zl(c.prizes[1])}, 3. ${zl(c.prizes[2])}, 4–10. ${zl(c.prizes[3])}` : 'brak']]) +
       `<div class="btns">${why ? `<span class="locked">${why}</span>` : `<button class="main" data-act="enter" data-val="${r.id}">ZAPISZ: ${kierowca(who)}</button>`}</div>` +
       (items.length ? costBox('start-' + r.id, items, 'Koszt startu: ') : '');
     return all + view(title, `<div class="big clk">${timer(r.at)}</div>${conditionCells(r)}`, [['info', 'Zgłoszenie'], LIST, ROUTE],
@@ -819,7 +828,7 @@
     S.entries.forEach((e) => {
       const n = revealed(e), name = drv(e.driver).name;
       if (finished(e)) add('SYSTEM', 'Sędzia mety', `Kierowca ${name}: karta czasów zamknięta, ${e.name}. Czeka meldunek.`);
-      else if (n) add('SYSTEM', 'PKC', `Kierowca ${name}: próba ${n} za nami.`);
+      else if (n) add('SYSTEM', 'PKC', `Kierowca ${name}: ${unit(e.type).toLowerCase() === 'os' ? 'OS' : 'próba'} ${n} za nami.`);
       else add('SYSTEM', 'Organizator', `Kierowca ${name}, przygotuj się do rajdu: ${e.name}, ${when(e.at)}.`);
     });
     if (licensed(0) && !S.loan) add('SYSTEM', 'Bank', `Kierowca ${drv(0).name}: wniosek o kredyt ${zl(LOAN)} czeka. Auta stoją na giełdzie.`);
@@ -861,10 +870,10 @@
         // Przed startem próby odliczamy, na trasie biegnie stoper.
         const done = n === TYPES[e.type].stages.length, go = done ? 0 : myStart(e, n);
         big = finished(e) || done ? 'META' : Date.now() < go ? timer(go) : running(go);
-        info = finished(e) ? 'Zamknij meldunek' : done ? 'Czekamy na resztę stawki' : Date.now() < go ? `Do startu próby ${n + 1} · ${esc(e.name)}` : `Na trasie próby ${n + 1} · ${esc(e.name)}`;
+        info = finished(e) ? 'Odbierz podsumowanie rajdu' : done ? 'Czekamy na resztę stawki' : Date.now() < go ? `Do startu ${unitGen(e.type)} ${n + 1} · ${esc(e.name)}` : `Na trasie ${unitGen(e.type)} ${n + 1} · ${esc(e.name)}`;
         act = btn('rally', e.type + '@' + e.at, 'Wejdź w rajd') + (finished(e) ? '' : btn('skip', i, 'Przewiń (test)'));
       }
-      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small>${goal(i)}<div class="btns">${act}</div></div>`;
+      return `<div class="drv"><strong>Kierowca ${esc(d.name)}</strong><div class="clk">${big}</div><small>${info}</small>${goal(i)}<div class="btns">${act}${d.points ? btn('person', i, `Punkty rozwoju: ${d.points}`) : ''}</div></div>`;
     }).join('');
   }
   const box = (title, inner) => `<section><h2>${title}</h2><div class="body scroll">${inner}</div></section>`;
@@ -907,11 +916,57 @@
   const skillMax = (group) => group === 'Głowa i ciało' || group === 'Warsztat' ? 20 : 100;
   const reputation = 0;
   const textSeed = (t) => Array.from(t).reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, S.seed >>> 0);
-  function skillSet(name, groups) {
+  // Umiejętność = to, z czym kierowca zaczynał, plus rozdane punkty.
+  function skillValues(name, groups, i) {
     const names = groups.reduce((a, g) => a.concat(g[1]), []), v = E.skills(textSeed(name), names.length);
+    const dev = (i != null && drv(i).dev) || {};
+    return names.map((s, k) => [s, v[k] + (dev[s] || 0)]);
+  }
+  const maxOf = (skill) => skillMax((SKILLS.find((g) => g[1].includes(skill)) || [''])[0]);
+  const plusButton = (i, s, x) => i != null && drv(i).points > 0 && x < maxOf(s) ? `<button class="plus" data-act="dev" data-val="${i}|${s}" aria-label="Dodaj punkt: ${s}">+</button>` : '';
+  const skillCell = (i, s, x) => `<span class="skill ${x >= 7 ? 'good' : x <= 3 ? 'bad' : ''}"><b>${x}</b></span>${plusButton(i, s, x)}`;
+  // Które umiejętności kierowcy pasują do warunków rajdu.
+  const ALIAS = { 'Asfalt suchy': 'Asfalt równy', 'Wąska i techniczna': 'Wąska', 'Górska z podjazdami': 'Górskie podjazdy', 'Z hopami': 'Hopy', 'Słonecznie': 'Słońce', 'Mróz, sucho': 'Mróz', 'Przymrozek': 'Mróz' };
+  function relevantSkills(r) {
+    const t = traits(r), weather = t.weather.replace(/, noc$/, '');
+    const list = [t.surface, t.route, weather].concat(weather !== t.weather ? ['Noc'] : []).map((x) => ALIAS[x] || x);
+    return list.filter((x) => SKILLS.some((g) => g[1].includes(x)));
+  }
+  // Poprawka tempa z umiejętności, zapisywana w zgłoszeniu (po starcie już się nie zmienia).
+  function skillBonus(i, r) {
+    const values = new Map(skillValues(drv(i).name, SKILLS, i));
+    return relevantSkills(r).reduce((a, s) => a - (values.get(s) - 5) * 0.0007, 0);
+  }
+  const overallOf = (i) => START_OVERALL + Math.floor(Object.values(drv(i).dev || {}).reduce((a, x) => a + x, 0) / 5);
+  function devPoints(place, stages, km) {
+    const out = [['Meta', 1]];
+    if (!stages.some((p) => p.err)) out.push(['Czysty rajd', 2]);
+    if (place <= 10) out.push(['Pierwsza dziesiątka', 1]);
+    if (place <= 3) out.push(['Podium', 1]);
+    if (place === 1) out.push(['Wygrana', 1]);
+    if (km >= 30) out.push(['Długi dystans', Math.floor(km / 30)]);
+    return out;
+  }
+  function raceSummary(l) {
+    const i = l.driver, d = drv(i), stages = l.stages || [], n = TYPES[l.type].stages.length;
+    const winner = general(stages, fieldOf(l), n, d.name)[0];
+    const km = TYPES[l.type].stages.reduce((a, x) => a + x.km, 0), errors = stages.filter((p) => p.err);
+    const exp = {};
+    stages.forEach((p, k) => { const a = attName(p.aggr || l.aggr); exp[a] = (exp[a] || 0) + TYPES[l.type].stages[k].km; });
+    const values = new Map(skillValues(d.name, SKILLS, i));
+    const result = kv([['Miejsce', `${l.place}/30`], ['Czas', fmt(l.total)], ['Strata do zwycięzcy', l.place === 1 ? '—' : behind(l.total, winner.total)], ['Przejechane', num(km) + ' km'],
+      ['Czyste przejazdy', `${n - errors.length} z ${n}`], ['Stracone na zdarzeniach', errors.length ? errors.reduce((a, p) => a + p.err.sec, 0) + ' s' : '0 s'],
+      ['Doświadczenie', Object.entries(exp).map(([a, x]) => `${a} +${num(x)} km`).join(', ') || '—'], ['Wpływy za metę', l.money ? zl(l.money) : 'brak']]);
+    const earned = l.dev ? table(['Za co', 'Punkty'], l.dev.map(([a, x]) => [a, '+' + x]).concat([['<strong>razem</strong>', `<strong>+${l.dev.reduce((a, x) => a + x[1], 0)}</strong>`]])) : none('Ten rajd był przed wprowadzeniem punktów.');
+    const spend = `<p>Do rozdania: <strong>${d.points || 0}</strong></p><h3 class="sub">Liczyło się w tym rajdzie</h3><div class="dev-list">${table(['Umiejętność', 'Poziom'], relevantSkills({ type: l.type, seed: l.seed, at: l.at || l.start || 0, name: l.name }).map((s) => [s, skillCell(i, s, values.get(s))]))}</div>
+      <div class="btns">${btn('person', i, 'Wszystkie umiejętności')}</div>`;
+    return row(panel('Wynik', result), panel('Punkty rozwoju', earned), panel('Rozwój kierowcy', spend));
+  }
+  function skillSet(name, groups, i) {
+    const all = skillValues(name, groups, i), names = all.map((x) => x[0]), v = all.map((x) => x[1]);
     let k = 0;
     // Sama liczba; skalę podaje nagłówek kategorii.
-    const blocks = groups.map(([group, list]) => [group, table([`${group} · do ${skillMax(group)}`, ''], list.map((s) => { const x = v[k++]; return [s, `<span class="skill ${x >= 7 ? 'good' : x <= 3 ? 'bad' : ''}"><b>${x}</b></span>`]; }))]);
+    const blocks = groups.map(([group, list]) => [group, table([`${group} · do ${skillMax(group)}`, ''], list.map((s) => { const x = v[k++]; return [s, skillCell(i, s, x)]; }))]);
     // Warsztat stoi w jednej kolumnie pod „Głowa i ciało”, żeby nie ginął na końcu.
     const html = blocks.map(([group, t], n) => `${group === 'Warsztat' ? '' : '<div>'}${t}${(blocks[n + 1] || [])[0] === 'Warsztat' ? '' : '</div>'}`).join('');
     const best = names.map((s, i) => [s, v[i]]).sort((a, b) => b[1] - a[1]);
@@ -927,7 +982,7 @@
     const head = (title) => `<tr class="group"><th colspan="7">${title}</th></tr>`;
     const tr = (cells, act, val) => `<tr data-act="${act}" data-val="${val}">${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     const lockedRows = (n) => `<tr class="off"><td colspan="7">ZABLOKOWANE</td></tr>`.repeat(n);
-    const drivers = S.drivers.map((d, i) => tr([link('person', i, esc(d.name)), reputation, START_OVERALL, experienceMain(i), num(d.km), licenceLevel(i) ? LIC_NAMES[licenceLevel(i)] : '—', nextRally(i)], 'person', i)).join('');
+    const drivers = S.drivers.map((d, i) => tr([link('person', i, esc(d.name)), reputation, overallOf(i), experienceMain(i), num(d.km), licenceLevel(i) ? LIC_NAMES[licenceLevel(i)] : '—', nextRally(i)], 'person', i)).join('');
     const amateur = !licensed(0) && E.unlocks(drv(0).done).friend;
     const pilot = S.pilot || (amateur ? FRIEND_NAME : '');
     const pilotKm = S.log.filter((l) => l.driver === 0 && l.crewPilot === (S.pilot ? 'pro' : 'friend')).reduce((a, l) => a + TYPES[l.type].stages.reduce((x, s) => x + s.km, 0), 0);
@@ -949,15 +1004,15 @@
     const errors = (type) => runs.filter((p) => p.err && p.err.type === type).length;
     const stats = [
       ['Starty', d.done], ['Km', num(d.km)], ['Najlepsze miejsce', places.length ? Math.min(...places) + '/30' : '—'],
-      ['Miejsca w top 10', places.filter((p) => p <= 10).length], ['Przejechane próby', runs.length], ['Czyste próby', runs.filter((p) => !p.err).length],
+      ['Miejsca w top 10', places.filter((p) => p <= 10).length], ['Przejechane odcinki', runs.length], ['Czyste przejazdy', runs.filter((p) => !p.err).length],
       ['Pachołki', errors('pacholek')], ['Przestrzelone zakręty', errors('przestrzelenie')], ['Obroty', errors('obrot')], ['Uszkodzenia', errors('uszkodzenie')]
     ];
     const history = own.slice().reverse().map((l) => [l.at ? when(l.at) : '—', TYPES[l.type].label, link('rally', 'p' + l.k, esc(l.name)), vehLink('own:' + l.car), attName(l.aggr), l.place + '/30', `<span class="t">${fmt(l.total)}</span>`]);
     return '<div class="col"><button data-act="person" data-val="">‹ Dziennik zespołu</button></div>' + row(
-      panel('Karta zawodnika · ' + esc(d.name), kv([['Zespół', teamLink(S.team)], ['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? LIC_NAMES[licenceLevel(i)] : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', START_OVERALL], ['Doświadczenie', experienceMain(i)], ['Następny rajd', nextRally(i)]])),
+      panel('Karta zawodnika · ' + esc(d.name), kv([['Zespół', teamLink(S.team)], ['Wiek', esc(d.age)], ['Miasto', esc(d.city)], ['Licencja', licensed(i) ? LIC_NAMES[licenceLevel(i)] : `brak, ${num(d.km)}/${LICENCE_KM} km`], ['Reputacja', reputation], ['Overall skill', overallOf(i)], ['Doświadczenie', experienceMain(i)], ['Następny rajd', nextRally(i)]])),
       panel('Statystyki ze startów', kv(stats)),
       experiencePanel(i),
-      panel('Umiejętności · widzisz je tylko Ty', skillSet(d.name, SKILLS), true),
+      panel('Umiejętności · widzisz je tylko Ty' + (d.points ? ` · do rozdania: ${d.points}` : ''), skillSet(d.name, SKILLS, i), true),
       panel('Historia startów', history.length ? `<div class="wide-table">${table(['Kiedy', 'Typ', 'Rajd', 'Auto', 'Nastawienie', 'Miejsce', 'Czas'], history)}</div>` : none('Jeszcze nic nie przejechane.'), true)
     ) + analysis((l) => l.driver === i) + strategy(`Strategia domyślna: ${kierowca(i)}`, i, null);
   }
@@ -996,7 +1051,7 @@
       rules: () => panel('Rajdy i mistrzostwa', '<p><small>Rozwiń kategorię, żeby przeczytać, jak działa.</small></p>' + EVENTS.map(eventGuide).join(''), true),
       pts: () => panel('Punktacja mistrzostw', table(['Miejsce', 'Generalna', 'W klasie'], POINTS.gen.map((p, i) => [i + 1, p, POINTS.cls[i] || '—'])), true) +
         panel('Kary i ryzyko', '<p>Im ostrzejsze nastawienie, tym łatwiej o błąd: strącony pachołek, przestrzelony zakręt, obrót albo uszkodzenie. Uszkodzone auto kosztuje przy każdym kolejnym starcie. Ile wynosi ryzyko, sprawdzisz tylko na trasie.</p>', true),
-      dict: () => panel('Słownik', kv([['PR', 'Próba sportowa w KJS.'], ['OS', 'Odcinek specjalny: zamknięta droga, na której liczy się czas.'], ['PKC', 'Punkt kontroli czasu. Na niego wjeżdża się o wyznaczonej minucie.'], ['Harmonogram', 'Plan rajdu: kolejność prób i odcinków, ich długość i godziny.'], ['Zapoznanie', 'Przejazd trasy przed rajdem, na którym załoga robi notatki.'], ['Parc fermé', 'Zamknięty parking, w którym nie wolno dotykać auta.'], ['Taryfa', 'Czas przyznany z karą, np. za pomyloną trasę albo nieukończony odcinek.'], ['Zwężka', 'Ogranicznik w dolocie turbo, który limituje moc.'], ['Homologacja', 'Dopuszczenie modelu auta i jego wyposażenia do danej klasy.']]), true)
+      dict: () => panel('Słownik', kv([['PR', 'Próba sportowa w KJS i SKJS.'], ['OS', 'Odcinek specjalny: zamknięta droga, na której liczy się czas.'], ['PKC', 'Punkt kontroli czasu. Na niego wjeżdża się o wyznaczonej minucie.'], ['Harmonogram', 'Plan rajdu: kolejność prób i odcinków, ich długość i godziny.'], ['Zapoznanie', 'Przejazd trasy przed rajdem, na którym załoga robi notatki.'], ['Parc fermé', 'Zamknięty parking, w którym nie wolno dotykać auta.'], ['Taryfa', 'Czas przyznany z karą, np. za pomyloną trasę albo nieukończony odcinek.'], ['Zwężka', 'Ogranicznik w dolocie turbo, który limituje moc.'], ['Homologacja', 'Dopuszczenie modelu auta i jego wyposażenia do danej klasy.']]), true)
     };
     return views[which]();
   }
@@ -1207,7 +1262,7 @@
   }
   function nextStarts() {
     const items = S.entries.slice().sort((a, b) => a.start - b.start).map((e) => {
-      const state = finished(e) ? 'META' : started(e) ? `trwa, po próbie ${revealed(e)}` : timer(e.start);
+      const state = finished(e) ? 'META' : started(e) ? `trwa, po ${unitAfter(e.type)} ${revealed(e)}` : timer(e.start);
       return `<button class="link" data-act="rally" data-val="${e.type}@${e.at}">${esc(drv(e.driver).name)} · ${esc(e.name)} · <strong>${state}</strong></button>`;
     }).join('');
     return `<div class="stat next"><small>Następne starty</small>${items || '<strong>brak zgłoszeń</strong>'}</div>`;
@@ -1238,6 +1293,7 @@
     const car = freeCar(type, r.at, carPick), d = drv(who);
     const wheels = carSetup(car);
     const setup = Object.assign({}, d.setup, wheels, { aggr: snap(who, d.setup.aggr), tyreState: car.tyres[wheels.tyre], model: 2 });
+    setup.bonus = skillBonus(who, r);
     delete setup.plan;
     if (who === 0 && licensed(0)) setup.pilot = S.pilot ? 'notes' : 'none';
     else if (setup.pilot === 'friend' && E.unlocks(d.done).notes) setup.pilot = 'notes';
@@ -1264,6 +1320,10 @@
     if (prize) pay(`${d.name}: nagroda, ${e.name}`, prize);
     d.km = Math.round((d.km + km) * 10) / 10;
     d.done += 1;
+    const entry = S.log[S.log.length - 1];
+    entry.money = (sponsor ? sponsor.pay : 0) + (prize || 0);
+    entry.dev = devPoints(place, me, km);
+    d.points = (d.points || 0) + entry.dev.reduce((a, x) => a + x[1], 0);
     const gotLicence = i === 0 && d.km >= LICENCE_KM && d.km - km < LICENCE_KM;
     S.entries = S.entries.filter((x) => x !== e);
     rallySel = 'p' + (S.log.length - 1);
@@ -1350,6 +1410,16 @@
     if (act === 'rally') { rallySel = val || null; stageSel = null; rtab = null; tab = 'RAJDY'; window.scrollTo(0, 0); }
     if (act === 'stage') stageSel = Number(val);
     if (act === 'enter') enter(val);
+    if (act === 'dev') {
+      const [i, skill] = val.split('|'), who_ = Number(i), d = drv(who_);
+      const now = d && new Map(skillValues(d.name, SKILLS, who_)).get(skill);
+      if (d && d.points > 0 && now < maxOf(skill)) {
+        d.dev = d.dev || {};
+        d.dev[skill] = (d.dev[skill] || 0) + 1;
+        d.points -= 1;
+        S.entries.filter((e) => e.driver === who_ && !started(e)).forEach((e) => { e.setup.bonus = skillBonus(who_, e); });
+      }
+    }
     if (act === 'carset') {
       const [id, key, v] = val.split('|'), car = carById(id);
       if (car) {
