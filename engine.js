@@ -50,14 +50,16 @@
     const f = rng(fieldSeed);
     const bots = NAMES.map((name) => ({ name, pace: 56.2 + f() * 4.4 + f() * 1.0, chance: 4 + f() * 10 }));
     const r = rng(seed ^ 0x5f3759df);
-    return bots.map((b) => ({
-      name: b.name,
-      times: stages.map((st) => {
+    return bots.map((b) => {
+      const errs = [];
+      const times = stages.map((st) => {
         const luck = r() * 2 - 1;
         const err = error(r, b.chance);
+        errs.push(err);
         return st.km * b.pace * mult + luck + (err ? err.sec : 0);
-      })
-    }));
+      });
+      return { name: b.name, times, errs };
+    });
   }
 
   function standings(playerName, player, bots, upTo) {

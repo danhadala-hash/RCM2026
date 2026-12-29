@@ -1,0 +1,73 @@
+// Stawka rajdu: auta i opony botów, lista startowa w czasie i komentarze na mecie próby.
+// Bez DOM, deterministyczne: to samo ziarno rajdu daje to samo. Dane robocze.
+(function (root) {
+  const E = typeof module !== 'undefined' ? require('./engine.js') : root.Engine;
+  const DAY = 24 * 3600e3, LAST = 2 * 60e3;
+
+  // [auto, klasa w KJS i SKJS, klasa w cyklach]
+  const CARS = [
+    ['Fiat Seicento', 'K1', 'A5'], ['Peugeot 106', 'K1', 'A5'], ['Citroën Saxo', 'K1', 'A5'], ['Suzuki Swift', 'K1', 'A5'],
+    ['Peugeot 206', 'K2', 'N2'], ['Opel Corsa', 'K2', 'N2'], ['Ford Fiesta', 'K2', 'N2'], ['Honda Civic', 'K2', 'N2'], ['Citroën C2', 'K2', 'N2'],
+    ['Renault Clio', 'K3', 'N3'], ['BMW E36', 'K3', 'N3'], ['Volkswagen Golf', 'K3', 'N3'], ['Mazda MX-5', 'K3', 'N3']
+  ];
+  const COMPOUNDS = ['miękka', 'średnia', 'twarda'];
+  // Auta zespołu: id -> [klasa w KJS, klasa w cyklach]
+  const OWN = { rent: ['K2', 'N2'], h14: ['K1', 'A5'], h16: ['K2', 'N2'], c20: ['K3', 'N3'] };
+
+  const official = (type) => type === 'A' || type === 'B';
+  const classOf = (carId, type) => (OWN[carId] || OWN.rent)[official(type) ? 1 : 0];
+
+  function field(type, seed) {
+    const r = E.rng((seed ^ 0x2b7e1516) >>> 0);
+    return Array.from({ length: 29 }, () => {
+      const car = CARS[Math.floor(r() * CARS.length)];
+      const winter = r() < 0.18;
+      const state = Math.round((winter ? 65 : 40) + r() * (winter ? 30 : 55));
+      const comp = COMPOUNDS[Math.floor(r() * 3)];
+      // Im bliżej startu, tym więcej zgłoszeń.
+      const lead = LAST + Math.pow(r(), 2) * (DAY - LAST);
+      return { car: car[0], klasa: car[official(type) ? 2 : 1], tyre: winter ? 'zimowe' : 'letnie', state, compound: official(type) ? comp : 'drogowa', lead };
+    });
+  }
+
+  // ---- komentarze (bez form męskich i żeńskich)
+  const C = {
+    win: ['Weszło idealnie. Nie ruszam niczego.', 'Każdy nawrót jak po sznurku.', 'To był ten przejazd. Proszę o powtórkę.', 'Ręczny, gaz, meta. Tak to ma wyglądać.', 'Czuć było każdy centymetr asfaltu.', 'Nie pytajcie jak. Nie mam pojęcia.', 'Dziś auto jedzie samo.', 'Czysto i szybko. Rzadki zestaw.'],
+    top: ['Dobre tempo, jest jeszcze zapas.', 'Jedna szykana za szeroko, reszta gra.', 'Blisko czuba. Trzeba to utrzymać.', 'Hamowania w punkt.', 'Fajnie się dziś klei.', 'Jeszcze pół sekundy leży na drugim nawrocie.', 'Silnik ciągnie, głowa chłodna.', 'Jest rytm. Nie psuć.', 'Na wyjściach mogło być odważniej.', 'Kto jedzie szybciej, ten chyba skraca.', 'Podium pachnie.', 'Równo z planem.'],
+    mid: ['Bez przygód, ale i bez błysku.', 'Za grzecznie na hamowaniu.', 'Środek stawki. Wiem, gdzie tracę.', 'Nawrót na ręcznym wyszedł połowicznie.', 'Dwójka za długo, trójka za krótko.', 'Trasa w głowie, teraz trzeba dołożyć.', 'Auto podsterowne na ciasnych.', 'Przejazd do zapamiętania i zapomnienia.', 'Mogło być gorzej. Mogło być dużo lepiej.', 'Szykana mnie przyhamowała.', 'Czysto. Czasem to wystarczy.', 'Jeszcze się rozgrzewam.', 'Za dużo kierownicy, za mało gazu.', 'Wyjście z beczki do poprawki.', 'Spokojnie, meta jest daleko.', 'Gdzieś uciekła sekunda i nie wiem gdzie.', 'Linia była, odwagi zabrakło.', 'Ręce robią, auto nie zawsze słucha.', 'Jedzie się dobrze, zegar mówi co innego.', 'Sprzęgło śmierdzi, ale działa.', 'Po zapoznaniu wyglądało na szybsze.', 'Kibice machali. Nie wiem czemu.'],
+    back: ['Jedzie się jak taczką.', 'Za ostrożnie. O wiele za ostrożnie.', 'Pomyliły mi się bramki na moment.', 'Tu trzeba treningu, nie wymówek.', 'Najważniejsze, że w jednym kawałku.', 'Inni mają chyba krótszą trasę.', 'Gubię się na nawrotach.', 'Auto ma tyle lat, że należy mu się szacunek.', 'Zgasło przed startem w głowie i tak zostało.', 'Następna próba będzie moja. Chyba.', 'Uczę się. Drogo, ale uczę.', 'Meta jest, godność w drodze.'],
+    pacholek: ['Pachołek. Mój. Pięć sekund w plecy.', 'Zahaczony słupek na szykanie.', 'Gumowy przeciwnik wygrał tę rundę.', 'Za ciasno wejście i pachołek leci.', 'Lusterko przytuliło pachołek.', 'Sędzia widział. Niestety.', 'Ten pachołek stał w złym miejscu. Serio.', 'Centymetry. Drogie centymetry.'],
+    obrot: ['Obróciło mnie na wyjściu. Wstyd.', 'Ręczny za mocno, stoimy tyłem do kierunku jazdy.', 'Piękny piruet, szkoda że na czas.', 'Tył uciekł i nie wrócił.', 'Wsteczny, jedynka, przeprosiny.', 'Za dużo gazu na zimnym asfalcie.', 'Kółko gratis. Piętnaście sekund.'],
+    uszkodzenie: ['Coś chrupnęło w zawieszeniu.', 'Krawężnik był twardszy od planu.', 'Stuka z przodu. Nie chcę wiedzieć co.', 'Koło dostało. Dojechane na słowo honoru.', 'Zderzak został na trasie.', 'Mechanik będzie miał wieczór.'],
+    worn: ['Opony skończone, jadę na drutach.', 'Na tych gumach to taniec, nie jazda.', 'Przód płynie przy każdym skręcie.', 'Bieżnik istnieje już tylko w papierach.'],
+    winter: ['Na zimówkach każde hamowanie to loteria.', 'Zimówki grzeją się i zaczynają płynąć.', 'Następnym razem letnie, bez dyskusji.', 'Zimówki na tym asfalcie się ślizgają.', 'Guma za miękka, auto pływa.', 'Zimowe opony to był kompromis. Zły.'],
+    hot: ['Pełny ogień. Aż ręce się trzęsą.', 'Na granicy w każdym zakręcie.', 'Bez hamulców w głowie. Działa, na razie.'],
+    calm: ['Na razie z rezerwą. Dojechać i liczyć.', 'Spacerowo, ale bez strat na błędach.']
+  };
+  const pick = (seed, i, stage, n) => Math.floor(E.rng((seed + i * 977 + stage * 7919 + 13) >>> 0)() * n);
+
+  // rows: klasyfikacja próby od najszybszego; każdy wiersz ma idx (0..28 bot, 29+ zespół),
+  // err, state i aggr, jeśli są znane. Zwraca komentarze w tej samej kolejności, w miarę bez powtórek.
+  function comments(seed, stage, rows) {
+    const used = new Set();
+    return rows.map((x, place) => {
+      let pool;
+      if (x.err) pool = C[x.err.type];
+      else if (place === 0) pool = C.win;
+      else {
+        pool = place < 8 ? C.top : place < 22 ? C.mid : C.back;
+        const extra = x.state != null && x.state < 35 ? C.worn : x.tyre === 'zimowe' ? C.winter : x.aggr >= 9 ? C.hot : x.aggr && x.aggr <= 2 ? C.calm : null;
+        if (extra && pick(seed, x.idx, stage + 100, 2) === 0) pool = extra;
+      }
+      const from = pick(seed, x.idx, stage, pool.length);
+      // Gdy mała pula się wyczerpie, bierzemy komentarz z puli wg miejsca.
+      const order = pool.map((_, k) => pool[(from + k) % pool.length]).concat(x.err ? [] : place < 8 ? C.top : place < 22 ? C.mid : C.back);
+      const text = order.find((t) => !used.has(t)) || order[0];
+      used.add(text);
+      return text;
+    });
+  }
+
+  const api = { CARS, field, classOf, comments, COMMENTS: C };
+  if (typeof module !== 'undefined') module.exports = api; else root.Field = api;
+})(this);

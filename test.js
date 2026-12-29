@@ -32,3 +32,14 @@ for (let i = 1; i <= 200; i++) {
   assert.strictEqual(b[3].aggr, 12);
 }
 console.log('OK');
+
+// Stawka i komentarze.
+const F = require('./field.js');
+assert.deepStrictEqual(F.field('KJS', 5), F.field('KJS', 5));
+const bots = E.runBots(3, 9);
+assert.strictEqual(bots[0].errs.length, 6);
+const rows = bots.map((b, idx) => ({ idx, err: b.errs[0], t: b.times[0] })).sort((a, b) => a.t - b.t);
+const said = F.comments(3, 0, rows);
+assert.strictEqual(said.length, 29);
+assert(new Set(said).size >= 26, 'za dużo powtórek');
+console.log('OK stawka');

@@ -97,6 +97,12 @@ h3.group{margin:4px 0 0;font-size:11px;letter-spacing:.8px;text-transform:upperc
 .strategy h3{margin:0 0 4px;font-size:11px;text-transform:uppercase}
 .strategy .btns button{min-width:30px}
 @media(max-width:1000px){.beside{grid-template-columns:minmax(0,1fr)}}
+.sub{margin:10px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+.wide-table{overflow-x:auto}
+.wide-table td{white-space:nowrap}
+.wide-table td:nth-child(8){white-space:normal;min-width:190px;color:var(--muted)}
+.us{color:var(--accent)}
+tr.me .us{color:inherit}
 @media(max-width:800px){.split{grid-template-columns:minmax(0,1fr)}}
 /* Dotyk: większe cele, ten sam układ */
 @media(pointer:coarse){body{font-size:14px}button,nav button{min-height:38px}button.link{min-height:32px}input,select{min-height:40px;font-size:16px}}
