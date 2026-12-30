@@ -383,17 +383,77 @@
     ['W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'],
     ['Cel', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, zalicz badania i egzamin, a dostaniesz licencję A. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`]
   ];
-  const LICENCE_NEWS = [
-    ['SKJS', '8 prób po 2,5 km, co godzinę. Potrzebne własne auto.'],
-    ['Rajdy okręgowe', 'Oficjalne rajdy: 6 odcinków po 10 km, co 4 godziny. Nagrody: 1. 5 000PLN, 2. 3 000PLN, 3. 2 000PLN, 4–10. po 800PLN. Potrzebne własne auto.'],
-    ['Kredyt i giełda aut', `Kredyt ${zl(LOAN)} i ${zl(PARENTS)} od rodziców. Na giełdzie kupisz rajdówkę, jeśli Cię stać.`],
-    ['Pilot', 'Wybierasz jednego z trzech. Ktoś, kto czyta trasę, zanim ją zobaczysz.'],
-    ['Drugi kierowca', 'Do zespołu może dołączyć ktoś jeszcze. Będziesz prowadzić dwóch kierowców naraz.'],
-    ['Pieniądze', 'Nowe starty są droższe niż KJS. Pilnuj budżetu: nagrody dostaje tylko pierwsza dziesiątka rajdu okręgowego.']
+  // sceny fabularne, które wskakują nad Pulpit
+  const slide = (art, head, text, opts) => ({ art, head, text, opts });
+  const holder = (n) => S.drivers.find((d, i) => licenceLevel(i) >= n);
+  const card = (n, text) => slide('licence', `Licencja ${LIC_NAMES[n]} w kieszeni`, text(holder(n)), { name: holder(n).name, cls: n > 2 ? LIC_NAMES[n].slice(0, 5) + '.' : LIC_NAMES[n] });
+  const rallyFacts = (type) => { const t = TYPES[type]; return `${t.stages.length} odcinków po ${t.stages[0].km} km, start co ${t.every} godz. Zwycięzca bierze ${zl(t.prizes[0])}, koszt startu od ${zl(t.items.reduce((a, x) => a + x[1], 0))}.`; };
+  const SCENES = [
+    { id: 'intro', when: () => introNeeded(), chapter: 'Rozdział 1 · Dzień pierwszy', cta: 'ROZUMIEM, ZAPISUJĘ SIĘ', slides: () => [
+      slide('garage', 'Chcę być rajdowcem', `${drv(0).name}, ${S.city} śpi, a w garażu pali się jedna lampa. Masz 10 000PLN oszczędności, auto pożyczone od kolegi i żadnego doświadczenia. Od tej nocy to się zmienia.`),
+      slide('stage', 'Co to jest KJS', 'Konkursowa jazda samochodem: 6 prób po 1,7 km między pachołkami. Startuje 30 załóg, co 30 sekund. Kolejne próby ruszają co 30 minut, a KJS odbywa się co godzinę.'),
+      slide('signup', 'Jak się zapisać', 'Na Pulpicie w „Nadchodzące rajdy” kliknij Zapisz. Samo zgłoszenie wystarcza: kierowca pojedzie, nawet gdy nic więcej nie ustawisz.'),
+      slide('money', 'Każdy start kosztuje', 'Wpisowe 300PLN, paliwo, opony i dojazd po 100PLN, do tego wynajem auta (cena w szczegółach auta). KJS nie daje nagród pieniężnych.', { sum: '10 000', label: 'PLN NA START' }),
+      slide('dial', 'Nastawienie', 'Pięć stopni: Zachowawczo, Spokojnie, Równo, Atak, Flat out. Od licencji B skala ma 10 stopni. Im bliżej flat out, tym większa stawka i większe ryzyko. Ile dokładnie, sprawdzisz tylko na trasie. Możesz je zmieniać przed każdą nieprzejechaną próbą.'),
+      slide('tyres', 'Opony i warunki', 'Letnie albo zimowe. Zużywają się z każdym kilometrem. Które i kiedy się opłaca, pokażą Twoje dane.'),
+      slide('telemetry', 'W trakcie rajdu', 'Wyniki załóg pojawiają się, gdy dojeżdżają do mety. Na stronie rajdu masz telemetrię, klasyfikacje i listę startową. Przycisk „Przewiń (test)” skraca czekanie.'),
+      slide('flag', 'Twój cel: licencja A', `Przejedź ${LICENCE_KM} km, czyli 6 KJS-ów, zalicz badania i egzamin. Debiutant zwykle kończy blisko końca stawki: slow is smooth, smooth is fast.`, { place: `${LICENCE_KM} km`, label: 'DO LICENCJI A' })
+    ] },
+    { id: 'finish1', when: () => S.log.length > 0 && !licensed(0), chapter: 'Rozdział 1 · Pierwsza meta', cta: 'JADĘ DALEJ', slides: () => {
+      const l = S.log[0];
+      return [
+        slide('flag', 'Dojechałeś do mety!', `${l.name}: miejsce ${l.place} na 30. Wielu się to za pierwszym razem nie udaje.`, { place: `${l.place}.`, label: 'MIEJSCE' }),
+        slide('telemetry', 'Teraz analiza', 'W podsumowaniu rajdu czekają punkty rozwoju. W telemetrii i na karcie kierowcy zobaczysz, gdzie uciekał czas.')
+      ];
+    } },
+    { id: 'licA', when: () => licensed(0), chapter: 'Rozdział 2 · Garaż', cta: 'ROZUMIEM, CO DALEJ?', slides: () => [
+      card(1, (d) => `Brawo! ${d.name} ma za sobą ${num(d.km)} km i pierwszą licencję. Rajdy wciągnęły na dobre.`),
+      slide('stage', 'Nowe imprezy', `SKJS: 8 prób po 2,5 km. Rajdy okręgowe: ${rallyFacts('A')} Do obu potrzebne jest własne auto.`),
+      slide('money', 'Kredyt od banku i rodziców', `Kredyt ${zl(LOAN)} i ${zl(PARENTS)} od rodziców. Czas przestać jeździć pożyczonym.`, { sum: `+${(LOAN + PARENTS).toLocaleString('pl-PL', { useGrouping: 'always' })}`, label: 'PLN DO WZIĘCIA' }),
+      slide('shop', 'Giełda aut', 'Własna rajdówka czeka na giełdzie, jeśli Cię stać. Auto nie może być w dwóch miejscach naraz.'),
+      slide('pilot', 'Prawy fotel', 'Wybierasz jednego z trzech pilotów. Ktoś, kto czyta trasę, zanim ją zobaczysz.'),
+      slide('team', 'To już zespół', 'Do zespołu może dołączyć drugi kierowca. Będziesz prowadzić dwóch naraz, a pieniądze są jedne: nagrody bierze tylko pierwsza dziesiątka rajdu okręgowego.')
+    ] },
+    { id: 'licB', when: () => !!holder(2), chapter: 'Rozdział 3 · Kraj', cta: 'JEDZIEMY', slides: () => [
+      card(2, (d) => `${d.name} przestaje być chłopakiem z okręgówki. Od dziś patrzy na was cały kraj.`),
+      slide('stage', 'Rajdy krajowe', rallyFacts('B')),
+      slide('dial', 'Dziesięć stopni nastawienia', 'Między Równo a Atak pojawiają się półtony. Kto lepiej czyta własne dane, ten znajdzie swój stopień.')
+    ] },
+    { id: 'licK', when: () => !!holder(3), chapter: 'Rozdział 4 · Kontynent', cta: 'JEDZIEMY', slides: () => [
+      card(3, (d) => `${d.name} rusza za granicę. Inne drogi, inni rywale, inne rachunki.`),
+      slide('stage', 'Rajdy kontynentalne', rallyFacts('C'))
+    ] },
+    { id: 'licW', when: () => !!holder(4), chapter: 'Rozdział 5 · Świat', cta: 'PO TYTUŁ', slides: () => [
+      card(4, (d) => `Od pożyczonego auta w mieście ${S.city} do najwyższej licencji. ${d.name} dotarł na szczyt drabiny.`),
+      slide('world', 'Rajdy światowe', rallyFacts('W'))
+    ] }
   ];
-  const introNeeded = () => !S.seenIntro && !S.log.length && !S.entries.length;
-  const licenceNews = () => licensed(0) && !S.seenLicence && S.drivers.length < 2 && !S.pilot;
-  const briefing = (title, lead, items, act, button) => panel(title, `<p>${lead}</p>${kv(items)}<div class="btns"><button class="main" data-act="ack" data-val="${act}">${button}</button></div>`, true);
+  let scStep = 0, scId = null, scShown = '';
+  const introNeeded = () => !S.seen.intro && !S.log.length && !S.entries.length;
+  const scene = () => SCENES.find((x) => !S.seen[x.id] && x.when());
+  function story() {
+    const sc = scene();
+    if (!sc) return '';
+    if (scId !== sc.id) { scId = sc.id; scStep = 0; }
+    const all = sc.slides(), x = all[scStep], last = scStep === all.length - 1, key = `${sc.id}:${scStep}`, fresh = key !== scShown;
+    scShown = key;
+    return `<div class="story${fresh ? ' enter' : ''}" role="dialog" aria-modal="true" aria-label="Odprawa: ${esc(x.head)}"><article>
+      <header><span>${sc.chapter}</span><button class="link" data-act="ack" data-val="${sc.id}">Pomiń</button></header>
+      <figure>${STORY_ART(x.art, x.opts)}</figure>
+      <div class="say"><h2>${esc(x.head)}</h2><p>${esc(x.text)}</p></div>
+      <footer>${scStep ? btn('scene', scStep - 1, '‹ Wstecz') : '<span></span>'}
+        <ol aria-label="Krok ${scStep + 1} z ${all.length}">${all.map((_, i) => `<li class="${i === scStep ? 'on' : i < scStep ? 'done' : ''}"></li>`).join('')}</ol>
+        ${last ? `<button class="main" data-act="ack" data-val="${sc.id}">${sc.cta}</button>` : `<button class="main" data-act="scene" data-val="${scStep + 1}">Dalej ›</button>`}</footer>
+    </article></div>`;
+  }
+  // Stare zapisy: nie odtwarzamy odpraw, które gracz ma już za sobą.
+  function seenFromSave() {
+    const top = Math.max(0, ...S.drivers.map((d, i) => licenceLevel(i)));
+    return { intro: !!S.seenIntro || S.log.length > 0, finish1: S.log.length > 0,
+      licA: !!S.seenLicence || (licensed(0) && (S.drivers.length > 1 || !!S.pilot)), licB: top >= 2, licK: top >= 3, licW: top >= 4 };
+  }
+
+  if (S && !S.seen) S.seen = seenFromSave();
 
   // ---- pojazdy: klucz 'own:<id>' to auto naszego zespołu, 'bot:<nr>' to auto rywala
   const km1 = (v) => v.toLocaleString('pl-PL') + ' km';
@@ -882,7 +942,7 @@
       else add('SYSTEM', 'Organizator', `Kierowca ${name}, przygotuj się do rajdu: ${e.name}, ${when(e.at)}.`);
     });
     if (licensed(0) && !S.loan) add('SYSTEM', 'Bank', `Kierowca ${drv(0).name}: wniosek o kredyt ${zl(LOAN)} czeka. Auta stoją na giełdzie.`);
-    if (licensed(0) && S.seenLicence && S.drivers.length < 2) add('SMS', FRIEND_NAME, `${drv(0).name}, złapałem bakcyla. Wpisz mnie do zespołu.`);
+    if (licensed(0) && S.seen.licA && S.drivers.length < 2) add('SMS', FRIEND_NAME, `${drv(0).name}, złapałem bakcyla. Wpisz mnie do zespołu.`);
     const last = S.log[S.log.length - 1];
     if (last) add('SMS', 'Mama', last.place <= 10 ? `Kierowca ${drv(last.driver).name}, tata widział wyniki. Udaje, że go to nie rusza.` : `Kierowca ${drv(last.driver).name}, cały jesteś? To dobrze. Zjedz coś.`);
     if (!licensed(0)) add('SMS', (S.cars.find((c) => !c.own) || {}).lender || FRIEND_NAME, S.log.length ? `Kierowca ${drv(0).name}, jedziesz dalej? Następny KJS o pełnej.` : `Auto stoi pod garażem, klucze w skrzynce. Kierowca ${drv(0).name}, nie rozbij.`);
@@ -929,7 +989,7 @@
   // Po licencji: drugi kierowca i pilot.
   function milestones() {
     // Najpierw informacja o licencji, dopiero potem kolega i pilot.
-    if (!licensed(0) || licenceNews()) return '';
+    if (!licensed(0) || !S.seen.licA) return '';
     let out = '';
     if (S.drivers.length < 2) out += panel('Nowy kierowca w zespole', `<p>${FRIEND_NAME} łapie bakcyla i chce startować za kierownicą. Wypełnij kartę.</p><form id="driver2">
       <label>Imię<input name="first" required maxlength="20" value="${FRIEND.first}"></label><label>Nazwisko<input name="last" required maxlength="30" value="${FRIEND.last}"></label>
@@ -1257,10 +1317,8 @@
   }
 
   const PAGES = {
-    PULPIT: () => introNeeded() ? briefing(`Odprawa przed pierwszym KJS`, `${esc(drv(0).name)}, masz 10 000PLN, wynajęte auto i żadnego doświadczenia. Tak to działa:`, INTRO, 'intro', 'ROZUMIEM, ZAPISUJĘ SIĘ')
-      : licenceNews() ? briefing('Masz licencję A', `Kierowca ${esc(drv(0).name)} ma za sobą ${num(drv(0).km)} km. Od teraz dochodzą nowe możliwości:`, LICENCE_NEWS, 'licence', 'ROZUMIEM, CO DALEJ?')
-      : milestones() + `<div class="drivers">${driverCards()}${box('Powiadomienia', notes())}${box('Przygotowanie do startu', prepList())}</div>` + upcomingPanel() +
-      `<div class="grid">${panel('Zespół', stateInfo(), false, 'ZESPÓŁ')}${panel('Ostatni wynik', lastResult(), false, 'BAZA WIEDZY')}</div>`,
+    PULPIT: () => milestones() + `<div class="drivers">${driverCards()}${box('Powiadomienia', notes())}${box('Przygotowanie do startu', prepList())}</div>` + upcomingPanel() +
+      `<div class="grid">${panel('Zespół', stateInfo(), false, 'ZESPÓŁ')}${panel('Ostatni wynik', lastResult(), false, 'BAZA WIEDZY')}</div>` + story(),
     'ZESPÓŁ': teamPage,
     RAJDY: rallyPage,
     LICENCJE: licences,
@@ -1285,7 +1343,8 @@
   function newGame(form) {
     const d = new FormData(form);
     S = { v: 2, city: d.get('city'), team: d.get('team').trim() || 'Garaż nr 4', seed: Math.floor(Math.random() * 1e9), money: 10000,
-      drivers: [newDriver(...person(d))], cars: [rented(d.get('car'))], entries: [], log: [], ledger: [{ what: 'oszczędności życia', sum: 10000 }], loan: false, pilot: null };
+      drivers: [newDriver(...person(d))], cars: [rented(d.get('car'))], entries: [], log: [], ledger: [{ what: 'oszczędności życia', sum: 10000 }], loan: false, pilot: null, seen: {} };
+    scId = null;
     tab = 'PULPIT';
   }
 
@@ -1317,7 +1376,7 @@
   function render() {
     if (!S) { app.innerHTML = creation(); view = 'new'; return; }
     view = viewKey();
-    const scrolled = () => Array.from(app.querySelectorAll('.wide-table, .scroll'));
+    const scrolled = () => Array.from(app.querySelectorAll('.wide-table, .scroll, .story'));
     const keep = scrolled().map((el) => [el.scrollLeft, el.scrollTop]), y = window.scrollY;
     const stat = (label, val, extra = '') => `<div class="stat"><small>${label}</small><strong>${val}</strong>${extra}</div>`;
     const next = S.drivers.findIndex((_, i) => !licensed(i));
@@ -1331,6 +1390,12 @@
       <main>${cards.length ? cardPage() : PAGES[tab]()}</main></div></div>`;
     scrolled().forEach((el, k) => { if (keep[k]) [el.scrollLeft, el.scrollTop] = keep[k]; });
     window.scrollTo(0, y);
+    const open = app.querySelector('.story');
+    document.body.classList.toggle('in-story', !!open);
+    if (open) {
+      app.querySelectorAll('nav, header.top, main > :not(.story)').forEach((el) => { el.inert = true; });
+      if (open.classList.contains('enter')) { open.scrollTop = 0; const next = open.querySelector('footer .main'); if (next) next.focus({ preventScroll: true }); }
+    }
   }
 
   function enter(id) {
@@ -1478,7 +1543,7 @@
       const who_ = Number(val);
       if (canCollect(who_)) {
         drv(who_).lic = licenceLevel(who_) + 1;
-        if (who_ === 0 && drv(who_).lic === 1) { tab = 'PULPIT'; window.scrollTo(0, 0); }
+        tab = 'PULPIT'; cards = []; window.scrollTo(0, 0);
       }
     }
     if (act === 'dev') {
@@ -1530,7 +1595,8 @@
     if (act === 'mtab') mtab = val;
     if (act === 'champ') { champ = val; champCls = 'gen'; }
     if (act === 'champcls') champCls = val;
-    if (act === 'ack') { if (val === 'intro') S.seenIntro = true; else S.seenLicence = true; window.scrollTo(0, 0); }
+    if (act === 'ack') { S.seen[val] = true; scId = null; window.scrollTo(0, 0); }
+    if (act === 'scene') scStep = Number(val);
     if (act === 'close') { stageSel = null; finishRally(Number(val)); }
     if (act === 'hire' && licensed(0) && !S.pilot) S.pilot = val;
     if (act === 'loan' && licensed(0) && !S.loan) { S.loan = true; pay('kredyt na auto', LOAN); pay('pomoc rodziców', PARENTS); }

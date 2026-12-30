@@ -185,3 +185,38 @@ button.plus{margin-left:6px;padding:0 7px;min-width:28px;line-height:18px}
 .run[open]{background:rgba(255,255,255,.03);padding-bottom:6px}
 .run>p{padding:0 6px;font-size:12px}
 @media (max-width:700px){.run-head{display:none}.run summary{grid-template-columns:22px 1fr 1fr}.run summary span:nth-child(2){grid-column:2/-1}}
+/* Odprawy: scena nad Pulpitem */
+body.in-story{overflow:hidden}
+.story{position:fixed;inset:0;z-index:20;overflow:auto;display:flex;padding:14px;background:radial-gradient(circle at 50% 30%,#2a2620c4,#0b0d0fd9 70%);backdrop-filter:blur(2px)}
+.story article{margin:auto;width:min(680px,100%);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);box-shadow:0 24px 70px #000a}
+.story header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}
+.story figure{margin:0;background:linear-gradient(#15181b,#1f2429);border-block:1px solid var(--line)}
+.story svg{display:block;width:100%;max-height:44vh}
+.story .say{padding:14px 18px 6px;min-height:118px}
+.story .say h2{all:unset;display:block;font-size:24px;font-weight:800;line-height:1.15;margin-bottom:8px}
+.story .say p{margin:0;font-size:15px;line-height:1.55;max-width:62ch}
+.story footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:10px 14px 14px}
+.story footer>*:first-child{justify-self:start}
+.story footer>button.main{justify-self:end;min-height:38px;padding-inline:18px;font-weight:800}
+.story ol{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.story li{width:18px;height:4px;background:var(--line)}
+.story li.done{background:var(--muted)}
+.story li.on{background:var(--accent)}
+.story.enter article{animation:sc-in .35s ease-out}
+.story.enter svg{animation:sc-art .7s ease-out}
+.story .dash{animation:sc-road 1s linear infinite}
+.story .needle{transform-origin:160px 126px;animation:sc-needle 3s ease-in-out infinite alternate}
+.story .drive{animation:sc-drive 2.4s ease-in-out infinite alternate}
+.story .pulse{animation:sc-pulse 1.4s ease-in-out infinite alternate}
+.story .trace{stroke-dasharray:420;animation:sc-trace 1.6s ease-out}
+.story .stamp{animation:sc-stamp .5s ease-in .4s backwards;transform-origin:234px 112px}
+@keyframes sc-in{from{opacity:0;transform:translateY(26px) scale(.97)}}
+@keyframes sc-art{from{opacity:0;transform:translateX(30px)}}
+@keyframes sc-road{to{stroke-dashoffset:-40}}
+@keyframes sc-needle{from{transform:rotate(-75deg)}to{transform:rotate(70deg)}}
+@keyframes sc-drive{to{transform:translateX(14px)}}
+@keyframes sc-pulse{to{opacity:.45}}
+@keyframes sc-trace{from{stroke-dashoffset:420}}
+@keyframes sc-stamp{from{opacity:0;transform:scale(2.2)}}
+@media(max-width:600px){.story{padding:0}.story article{min-height:100%;display:flex;flex-direction:column;border-inline:0}.story .say{flex:1}.story .say h2{font-size:20px}.story footer{grid-template-columns:auto 1fr auto}.story ol{justify-content:center;gap:4px}.story li{width:10px}}
+@media(prefers-reduced-motion:reduce){.story *{animation:none!important}}
